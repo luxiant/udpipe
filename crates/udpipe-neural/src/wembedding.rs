@@ -9,6 +9,7 @@
 
 // DD:DQ-40 — Isolate contextual word embeddings behind WEmbeddingProvider with pure safe Rust f32 outputs.
 // DD:DQ-43 — Implement NoneProvider, PrecomputedProvider (.npz/.npy), and HttpWEmbeddingProvider (TcpStream HTTP/1.1).
+// DD:DQ-45 — Enforce EOCD ZIP_STORED .npz (<f2/<f4) decoding and http:// POST /wembeddings & GET /status framing rules.
 // DD:DQ-14 — Mark extensible embedding batch and HTTP config/provider types as #[non_exhaustive].
 // DD:F-1 — Reject unsupported schemes, corrupt archives, non-finite values, and mismatched shapes explicitly.
 // DD:F-2 — Keep serde/serde_json strictly internal to the crate boundary.

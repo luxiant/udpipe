@@ -7,6 +7,7 @@
 
 // DD:DQ-40 — Implement dependency tree decoding in pure safe Rust without C++/Cython bindings.
 // DD:DQ-42 — Provide deterministic Chu-Liu-Edmonds MST decoding with MultiRoot, ExactSingleRoot, and Udpipe2SingleRoot modes.
+// DD:DQ-45 — Match scores[dep, head] layout, 3 RootConstraint modes with original f64 score sums, and C++ CLE 1:1 parity.
 // DD:DQ-14 — Mark extensible MST option, mode, and result types as #[non_exhaustive].
 // DD:F-1 — Validate square shape and finite scores without panics or non-deterministic tie-breaking.
 

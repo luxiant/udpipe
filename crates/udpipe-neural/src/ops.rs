@@ -6,6 +6,7 @@
 
 // DD:DQ-40 — Implement pure safe Rust f32 kernels without external ML frameworks.
 // DD:DQ-41 — Provide deterministic matmul, linear, embedding, activation, softmax, and UDPipe 2 additive-bias Biaffine kernels.
+// DD:DQ-45 — Match udpipe2.py additive-bias Biaffine formula (d + b_d)^T W (h + b_h) without constant-1 augmentation.
 // DD:DQ-14 — Mark extensible parameter structs as #[non_exhaustive] with explicit constructors.
 // DD:F-1 — Propagate shape, index, and numerical failures through UdpipeError::Tensor.
 

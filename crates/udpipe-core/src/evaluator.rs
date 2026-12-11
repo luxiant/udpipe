@@ -1258,6 +1258,7 @@ fn align_words(gold_words: &[UdWord], system_words: &[UdWord]) -> Alignment {
     }
 
     // DD:DQ-41 — Guard debug-only table monotonicity checks so release builds compile cleanly.
+    // DD:DQ-45 — Keep is_strictly_sorted under #[cfg(debug_assertions)] and wrap its debug_assert! calls.
     #[cfg(debug_assertions)]
     {
         debug_assert!(is_strictly_sorted(&CONTENT_DEPRELS));

@@ -516,5 +516,17 @@
       "udpipe-neural",
       "udpipe"
     ]
+  },
+  {
+    "id": "DQ-45",
+    "title": "neural-1 STOP-0 원본 실측 사후 판정 세칙(evaluator 릴리스 수정, TF 1.x RNN·Biaffine, MST 3모드, wembedding 코덱·HTTP)",
+    "phase": "neural-1",
+    "status": "확정",
+    "summary": "STOP-0 원본 실측 및 C++·numpy 교차 검증을 바탕으로 neural-1의 네 가지 세부 계약을 확정한다. 첫째, crates/udpipe-core/src/evaluator.rs의 debug_assert!(is_strictly_sorted(...)) 3줄을 #[cfg(debug_assertions)] 블록으로 감싸고 #[cfg(debug_assertions)] fn is_strictly_sorted 정의를 유지해 릴리스 빌드 오류를 해소하며, 구버전 양자화 문구가 0건인 .agents/rules/ 문서는 무변경 유지한다. 둘째, crates/udpipe-neural/src/{ops,rnn}.rs는 udpipe2.py의 TF compat.v1 정본 수식을 채택하여 LstmCell([D_in + H, 4H], 게이트 순서 (i, j, f, o), 기본 forget_bias = 1.0, tanh), GruCell(gates [D_in + H, 2H] (r, u) 순서 및 candidate [D_in + H, H] reset_after = false), BiRnnMerge::{Concat, Sum} 및 sequence_length 초과 패딩 위치 0.0 마스킹, 그리고 덧셈 편향 Biaffine (d + b_d)^T W (h + b_h)를 구현한다. 셋째, crates/udpipe-neural/src/mst.rs는 원본 scores[dep, head] 축 배치(인덱스 0 가상 루트, 0번 행 무시, 대각선 제외, 비유한 입력 UdpipeError::Tensor 거부, 내부 f64 누적, 오름차순 스캔 및 엄격 초과 > 동률 해소) 위에 RootConstraint::{MultiRoot, ExactSingleRoot, Udpipe2SingleRoot} 3모드(편의 함수 chu_liu_edmonds(_, true) 기본 ExactSingleRoot, 전 모드 MstResult::score 원래 scores[dep, head] f64 합산)를 제공하고 원본 C++ chu_liu_edmonds_internal.cpp와 1:1 교차 검증한다. 넷째, crates/udpipe-neural/src/wembedding.rs의 PrecomputedProvider는 EOCD -> Central Directory ZIP_STORED 판독기(DEFLATED 등 미지원 압축 UdpipeError::BinaryCodec 거부), 연속 0-기반 arr_<index> 및 arr_<index>.npy 키, .npy v1~v3 C-order 2D <f2(소프트웨어 f16 -> f32)·<f4 파서(비유한 값 UdpipeError::Tensor 거부), 다중 파일 axis=1 결합(from_npz_files)을 제공하고, HttpWEmbeddingProvider는 http:// 스킴 전용(미지원 스킴 UdpipeError::InvalidOption 거부), POST /wembeddings 및 GET /status, 빈 배치 네트워크 미호출, Content-Length·EOF·chunked 응답 수용(Content-Encoding 압축 UdpipeError::Format 거부, max_response_bytes 기본 256 MiB)을 강제한다.",
+    "rationale": "원본 udpipe2.py, chu_liu_edmonds_internal.cpp, wembedding_service의 실제 수식·축 배치·바이너리 및 HTTP 규약과 일치시키면서 불변식 F-1(손상 입력 거부·결정론)과 DQ-14(신규 외부 의존성 0건·순수 안전 Rust)를 동시에 충족하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe-core"
+    ]
   }
 ]

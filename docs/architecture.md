@@ -50,9 +50,9 @@ flowchart TD
 |---|---|---|
 | `.` | `udpipe` | 최상위 공개 라이브러리 파사드입니다. `udpipe-infra` 기반 타입, `udpipe-core` 전체 공개 표면, `udpipe-tokenizer` 전체 공개 표면, 그리고 `udpipe-neural` 1차 공개 표면(`Tensor`, `TensorView`, `MstOptions`, `MstResult`, `RootConstraint`, `chu_liu_edmonds`, `chu_liu_edmonds_with_options`, `WEmbeddingBatch`, `WEmbeddingProvider`, `NoneProvider`, `PrecomputedProvider`, `HttpWEmbeddingConfig`, `HttpWEmbeddingProvider`)을 루트 및 `pub mod infra`, `pub mod core`, `pub mod tokenizer`, `pub mod neural` 경로로 재노출합니다. |
 | `crates/udpipe-infra` | `udpipe-infra` | 1계층 기반 인프라 크레이트입니다. 상위 도메인(문장, 토크나이저, 신경망)에 전혀 의존하지 않으며 8개 모듈로 완결됩니다. |
-| `crates/udpipe-core` | `udpipe-core` | 2계층 핵심 도메인·입출력·파이프라인·데이터셋·평가 크레이트입니다. `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않고 7개 모듈로 완결됩니다(`DQ-20`~`DQ-29`, `DQ-41` 릴리스 빌드 수정). |
+| `crates/udpipe-core` | `udpipe-core` | 2계층 핵심 도메인·입출력·파이프라인·데이터셋·평가 크레이트입니다. `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않고 7개 모듈로 완결됩니다(`DQ-20`~`DQ-29`, `DQ-41`·`DQ-45` 릴리스 빌드 수정). |
 | `crates/udpipe-tokenizer` | `udpipe-tokenizer` | 3계층 토큰화·문장 분리·다중어 분리·`.udpipe` 토크나이저 백엔드·디토크나이저 크레이트입니다. `udpipe-core`와 `udpipe-infra`만 참조하며 외부 크레이트 직접 의존 0건을 유지한 채 9개 공개 모듈과 내부 공유 `url_detector`로 완결됩니다(`DQ-30`~`DQ-39`). |
-| `crates/udpipe-neural` | `udpipe-neural` | 4계층 순수 안전 Rust `f32` 신경망 추론 코어·MST 디코더·컨텍스트 임베딩 공급자 크레이트입니다. 워크스페이스 내부 크레이트(`udpipe-tokenizer`, `udpipe-core`, `udpipe-infra`)와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트 0건으로 1차 5개 모듈(`tensor`, `ops`, `rnn`, `mst`, `wembedding`)을 구축했습니다(`DQ-40`~`DQ-44`). |
+| `crates/udpipe-neural` | `udpipe-neural` | 4계층 순수 안전 Rust `f32` 신경망 추론 코어·MST 디코더·컨텍스트 임베딩 공급자 크레이트입니다. 워크스페이스 내부 크레이트(`udpipe-tokenizer`, `udpipe-core`, `udpipe-infra`)와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트 0건으로 1차 5개 모듈(`tensor`, `ops`, `rnn`, `mst`, `wembedding`)을 구축했습니다(`DQ-40`~`DQ-45`). |
 | `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`)와 5단계 통합 CI(`cargo xtask ci`)를 집행합니다. |
 
 ---
@@ -134,15 +134,15 @@ flowchart TD
 
 ## 7. `udpipe-neural` 모듈 아키텍처 (`neural-1` 구현 완료 · `neural-2`·`neural-3` 예정)
 
-`crates/udpipe-neural`은 `udpipe-tokenizer`, `udpipe-core`, `udpipe-infra` 위에 구축되는 4계층 크레이트이며 신규 외부 크레이트를 추가하지 않습니다(`DQ-40`~`DQ-44`). 추론 코어는 외부 머신러닝 프레임워크 없이 순수 안전 Rust(`#![deny(unsafe_code)]`) `f32` 단일 정본으로 완결하며, 자동미분과 역전파가 필요한 후속 `training` 아크(`crates/udpipe-train`)에서만 최상위 `udpipe` 크레이트의 선택적 `train` feature 뒤로 `candle`을 불변식 `F-2` 내부 격리해 도입합니다(`DQ-40`).
+`crates/udpipe-neural`은 `udpipe-tokenizer`, `udpipe-core`, `udpipe-infra` 위에 구축되는 4계층 크레이트이며 신규 외부 크레이트를 추가하지 않습니다(`DQ-40`~`DQ-45`). 추론 코어는 외부 머신러닝 프레임워크 없이 순수 안전 Rust(`#![deny(unsafe_code)]`) `f32` 단일 정본으로 완결하며, 자동미분과 역전파가 필요한 후속 `training` 아크(`crates/udpipe-train`)에서만 최상위 `udpipe` 크레이트의 선택적 `train` feature 뒤로 `candle`을 불변식 `F-2` 내부 격리해 도입합니다(`DQ-40`).
 
 | 모듈 | 상태 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
 |---|---|---|---|
 | `tensor` | `neural-1` 완료 | `Tensor`, `TensorView` | 행 우선 연속 `Vec<f32>` 저장소와 임의 랭크 형상을 관리합니다. 형상 곱 오버플로(`checked_mul`), 원소 수 불일치, 인덱스 범위 이탈, 비유한(`NaN`/`Inf`) 값을 패닉 없이 `UdpipeError::Tensor`로 거부합니다(`DQ-40`, `DQ-41`, `F-1`). |
-| `ops` | `neural-1` 완료 | `matmul_2d`, `matmul_2d_transpose_rhs`, `linear`, `add_bias`, `embedding_lookup`, `embedding_lookup_nd`, `add`, `mul`, `concat_last_dim`, `tanh`, `sigmoid`, `relu`, `leaky_relu`, `softmax_last_dim`, `log_softmax_last_dim`, `argmax_last_dim`, `BiaffineArcWeights`, `biaffine_arc`, `BiaffineLabelWeights`, `biaffine_label` | 캐시 친화적이고 결정론적인 행렬·선형·임베딩·활성화·수치 안정적 소프트맥스 연산과 `udpipe2.py` 실측 정본인 덧셈 편향 Biaffine($(d + b_d)^{\top} W (h + b_h)$) 커널을 제공합니다(`DQ-40`, `DQ-41`). |
-| `rnn` | `neural-1` 완료 | `DEFAULT_LSTM_FORGET_BIAS`, `BiRnnMerge`, `LstmWeights`, `GruWeights`, `RnnOutput`, `BiRnnOutput`, `lstm_step`, `gru_step`, `lstm_forward`, `gru_forward`, `bi_lstm`, `bi_gru` | `udpipe2.py`의 TensorFlow `compat.v1` `LSTMCell` (`(i, j, f, o)` 순서, `forget_bias = 1.0`, `tanh`), `GRUCell` (`(r, u)` 순서, `reset_after = false`), 양방향 `Concat`/`Sum` 결합 및 `sequence_length` 초과 패딩 타임스텝 `0.0` 마스킹을 1:1 구현합니다(`DQ-40`, `DQ-41`). |
-| `mst` | `neural-1` 완료 | `RootConstraint` (`MultiRoot`, `ExactSingleRoot`, `Udpipe2SingleRoot`), `MstOptions`, `MstResult`, `chu_liu_edmonds`, `chu_liu_edmonds_with_options` | `scores[dep, head]` 정방 행렬(인덱스 0 가상 루트, 대각선 제외, 내부 `f64` 누적, 오름차순 `head` 스캔 + 엄격 초과 `>` 동률 해소) 기반 Chu-Liu-Edmonds 최대 신장 트리 디코더를 구현합니다. 작은 그래프 브루트포스 오라클과 원본 C++ `chu_liu_edmonds_internal.cpp` 1:1 교차 검증을 통과했습니다(`DQ-42`). |
-| `wembedding` | `neural-1` 완료 | `WEmbeddingBatch`, `WEmbeddingProvider`, `NoneProvider`, `PrecomputedProvider`, `HttpWEmbeddingConfig`, `HttpWEmbeddingProvider` | `Send + Sync` 컨텍스트 임베딩 트레이트와 3종 기본 공급자를 제공합니다. `PrecomputedProvider`는 EOCD -> Central Directory 순수 Rust `ZIP_STORED` `.npz` 판독기(`arr_<index>` 및 `arr_<index>.npy`, `<f2` IEEE 754 반정밀도 디코딩 및 `<f4`, 다중 파일 `axis=1` 결합)를 구현하고, `HttpWEmbeddingProvider`는 `std::net::TcpStream` 기반 최소 HTTP/1.1 클라이언트(`POST /wembeddings`, `GET /status`, `Content-Length`·EOF·`chunked` 수용, 미지원 스킴·압축 거부)를 제공합니다(`DQ-40`, `DQ-43`, `term:wembedding-provider`). |
+| `ops` | `neural-1` 완료 | `matmul_2d`, `matmul_2d_transpose_rhs`, `linear`, `add_bias`, `embedding_lookup`, `embedding_lookup_nd`, `add`, `mul`, `concat_last_dim`, `tanh`, `sigmoid`, `relu`, `leaky_relu`, `softmax_last_dim`, `log_softmax_last_dim`, `argmax_last_dim`, `BiaffineArcWeights`, `biaffine_arc`, `BiaffineLabelWeights`, `biaffine_label` | 캐시 친화적이고 결정론적인 행렬·선형·임베딩·활성화·수치 안정적 소프트맥스 연산과 `udpipe2.py` 실측 정본인 덧셈 편향 Biaffine($(d + b_d)^{\top} W (h + b_h)$) 커널을 제공합니다(`DQ-40`, `DQ-41`, `DQ-45`). |
+| `rnn` | `neural-1` 완료 | `DEFAULT_LSTM_FORGET_BIAS`, `BiRnnMerge`, `LstmWeights`, `GruWeights`, `RnnOutput`, `BiRnnOutput`, `lstm_step`, `gru_step`, `lstm_forward`, `gru_forward`, `bi_lstm`, `bi_gru` | `udpipe2.py`의 TensorFlow `compat.v1` `LSTMCell` (`(i, j, f, o)` 순서, `forget_bias = 1.0`, `tanh`), `GRUCell` (`(r, u)` 순서, `reset_after = false`), 양방향 `Concat`/`Sum` 결합 및 `sequence_length` 초과 패딩 타임스텝 `0.0` 마스킹을 1:1 구현합니다(`DQ-40`, `DQ-41`, `DQ-45`). |
+| `mst` | `neural-1` 완료 | `RootConstraint` (`MultiRoot`, `ExactSingleRoot`, `Udpipe2SingleRoot`), `MstOptions`, `MstResult`, `chu_liu_edmonds`, `chu_liu_edmonds_with_options` | `scores[dep, head]` 정방 행렬(인덱스 0 가상 루트, 대각선 제외, 내부 `f64` 누적, 오름차순 `head` 스캔 + 엄격 초과 `>` 동률 해소) 기반 Chu-Liu-Edmonds 최대 신장 트리 디코더를 구현합니다. 작은 그래프 브루트포스 오라클과 원본 C++ `chu_liu_edmonds_internal.cpp` 1:1 교차 검증을 통과했습니다(`DQ-42`, `DQ-45`). |
+| `wembedding` | `neural-1` 완료 | `WEmbeddingBatch`, `WEmbeddingProvider`, `NoneProvider`, `PrecomputedProvider`, `HttpWEmbeddingConfig`, `HttpWEmbeddingProvider` | `Send + Sync` 컨텍스트 임베딩 트레이트와 3종 기본 공급자를 제공합니다. `PrecomputedProvider`는 EOCD -> Central Directory 순수 Rust `ZIP_STORED` `.npz` 판독기(`arr_<index>` 및 `arr_<index>.npy`, `<f2` IEEE 754 반정밀도 디코딩 및 `<f4`, 다중 파일 `axis=1` 결합)를 구현하고, `HttpWEmbeddingProvider`는 `std::net::TcpStream` 기반 최소 HTTP/1.1 클라이언트(`POST /wembeddings`, `GET /status`, `Content-Length`·EOF·`chunked` 수용, 미지원 스킴·압축 거부)를 제공합니다(`DQ-40`, `DQ-43`, `DQ-45`, `term:wembedding-provider`). |
 | UDPipe 2 그래프·번들·통합 모델 | `neural-2`·`neural-3` 예정 | UDPipe 2 공유 BiRNN·태거·파서 추론 그래프, `O-3` `morphodita` 사후 중의성 해소 경계, `UDPipe Native Bundle` v1 정규 `f32` 아카이브, 통합 `Udpipe2Model` | `neural-1` 연산 코어와 `udpipe-tokenizer`·`udpipe-core`를 결합하여 종단간 UDPipe 2 추론 모델과 네이티브 `f32` 번들 포맷(`O-2`, `O-3`)을 완성할 예정입니다. |
 
 ---
@@ -162,7 +162,7 @@ flowchart TD
 
 ### 결정 원장과 5단계 `cargo xtask ci`
 
-- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`), 설계 결정(`decisions.json`), 조건부 이연(`deferred.json`), 기각 설계안(`rejected.json`), 도메인 용어(`glossary.json`)의 5종 JSON 레지스터(총 64건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
+- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`), 설계 결정(`decisions.json`), 조건부 이연(`deferred.json`), 기각 설계안(`rejected.json`), 도메인 용어(`glossary.json`)의 5종 JSON 레지스터(총 65건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
 - **5단계 자동 검증 (`cargo xtask ci`, `DQ-2`)**:
   1. `cargo fmt --all -- --check`: 전역 코드 서식 일관성을 검사합니다.
   2. `cargo clippy --workspace --all-targets -- -D warnings`: 모든 타깃에서 경고를 오류로 차단합니다.

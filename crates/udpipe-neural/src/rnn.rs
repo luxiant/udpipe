@@ -12,6 +12,7 @@
 
 // DD:DQ-40 — Implement pure safe Rust f32 RNN cells without external ML frameworks.
 // DD:DQ-41 — Match udpipe2.py TensorFlow compat.v1 LSTM/GRU gate ordering, forget_bias, reset placement, and bidirectional masking.
+// DD:DQ-45 — Enforce TF compat.v1 LSTM (i,j,f,o) forget_bias=1.0, GRU (r,u) reset_after=false, and zero-masked BiRNN padding.
 // DD:DQ-14 — Mark extensible RNN weight and output types as #[non_exhaustive] with explicit constructors.
 // DD:F-1 — Reject dimension mismatches, invalid sequence lengths, and non-finite inputs via UdpipeError::Tensor.
 
