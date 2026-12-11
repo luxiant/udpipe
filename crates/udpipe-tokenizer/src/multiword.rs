@@ -8,6 +8,7 @@
 // DD:DQ-14 — Mark MultiwordSplitter #[non_exhaustive] and keep it pure safe Rust.
 // DD:DQ-30 — Implement MultiwordExpander to plug directly into TokenizerInputFormat.
 // DD:DQ-36 — Implement deterministic BTreeMap MultiwordSplitter decoder, encoder, and casing restoration.
+// DD:DQ-39 — Enforce byte-reversed BTreeMap keys, UTF-8-aligned prefix slicing, BinaryCodec UTF-8 mapping, and word_count >= 1 parity.
 // DD:F-1 — Reject out-of-range versions, zero word counts, invalid UTF-8, and trailing bytes as BinaryCodec.
 
 use std::collections::BTreeMap;

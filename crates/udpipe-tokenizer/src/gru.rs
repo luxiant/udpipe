@@ -8,6 +8,7 @@
 // DD:DQ-14 — Keep GruTokenizer pure safe Rust with #[non_exhaustive] configuration types.
 // DD:DQ-30 — Implement RawTokenizer and udpipe_core::Tokenizer as a thread-safe Send + Sync model.
 // DD:DQ-35 — Implement pure-Rust f32 BiGRU tokenizer, binary decoder/encoder, NFKD fallback, and sliding window.
+// DD:DQ-39 — Enforce STOP-0 GRU validation/preservation bounds, public parameter constructors, and C++ sliding-window parity.
 // DD:F-1 — Reject invalid headers, scalars, non-finite weights, invalid categories, and trailing bytes explicitly.
 
 use std::collections::BTreeMap;

@@ -9,6 +9,7 @@
 // DD:DQ-8 — Load .udpipe tokenizer sections directly without external offline conversion.
 // DD:DQ-14 — Mark TokenizerModel #[non_exhaustive] and keep external crate types isolated.
 // DD:DQ-37 — Implement TokenizerModel implementing udpipe_core::Tokenizer and ModelBackend.
+// DD:DQ-39 — Expose load/from_bytes_with_limits/multiword_splitter and handle missing tokenizer sections cleanly.
 // DD:term:tokenizer-model — Define TokenizerModel bridging UdpipeContainer Section 1 to Pipeline.
 // DD:F-1 — Reject missing tokenizer sections, unknown options, and unsupported annotation tasks explicitly.
 

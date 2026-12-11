@@ -444,5 +444,16 @@
       "udpipe-tokenizer",
       "udpipe"
     ]
+  },
+  {
+    "id": "DQ-39",
+    "title": "tokenizer-2 STOP-0 원본 실측 사후 판정 세칙(GruTokenizer, MultiwordSplitter, TokenizerModel)",
+    "phase": "tokenizer-2",
+    "status": "확정",
+    "summary": "STOP-0 줄 단위 원본 실측 및 C++ 1:1 교차 검증을 바탕으로 crates/udpipe-tokenizer의 네 가지 세부 계약을 확정한다. 첫째, crates/udpipe-infra/src/unicode.rs에 이미 normalize_nfkd와 unilib::unicode::category_t 1:1 호환 CategoryMask::bits()가 구현되어 있으므로 udpipe-infra는 무변경 유지한다. GruTokenizer::from_payload 및 from_params는 segment == 0, 비유효 유니코드 스칼라, 비유한 가중치·편향(!val.is_finite()), unknown_chars의 비유효 카테고리 비트(cat == 0 또는 30종 카테고리 마스크 L|M|N|P|S|Z|C 외 비트 설정), 그리고 version == 1과 allow_spaces == true의 비정합 조합을 모두 UdpipeError::BinaryCodec으로 거부하며, 추론 미사용 H*.b와 projection_bwd.b도 비유한 검사 후 구조체에 보존해 to_payload_bytes()의 무손실 왕복을 보장한다. 둘째, GruTokenizer 추론 경로는 원본 gru_tokenizer.cpp와 gru_tokenizer_network.h의 세 가지 경계 동작(공백 스킵 중 END_OF_SENTENCE && !tokens.empty() 시 내부 while만 중단, i + 2 == network_length일 때 포화 여부와 무관하게 END_OF_SENTENCE 설정, 윈도우 포화 시 5문자 후퇴 후 --network_length 선감소로 브레이크 문자 이월)과 엄격 초과(>) 동률 해소(NO_SPLIT > END_OF_TOKEN > END_OF_SENTENCE)를 줄 단위로 일치시킨다. 셋째, MultiwordSplitter는 full_rules와 suffix_rules를 UTF-8 바이트 반전 키(BTreeMap<Vec<u8>, Vec<String>>)로 저장하고 suffix_rules 매칭 시 스칼라 단위 소문자 바이트 길이 누적으로 원본 토큰의 유효 UTF-8 접두사를 슬라이스하며, from_payload는 BinaryDecoder::next_str_bytes() 후 UTF-8 검증 실패를 UdpipeError::BinaryCodec으로 매핑하고 word_count == 0을 거부하며 word_count >= 1에서 원본과 동일하게 MultiwordToken을 생성한다. 넷째, TokenizerModel은 load, from_bytes, from_bytes_with_limits, from_container와 multiword_splitter(&self) -> Option<&MultiwordSplitter>를 제공해 container.tokenizer == None이면 has_tokenizer() == false 및 has_multiword_splitter() == false로 적재하며, 외부 크레이트 조립을 위해 #[non_exhaustive] 파라미터 구조체(GruMatrix, GruCellWeights, GruTokenizerParams)의 공개 생성자와 GruTokenizer::from_params, 그리고 버전·규칙 유효성을 검증하는 MultiwordSplitter::new·is_empty·to_payload_bytes를 제공한다.",
+    "rationale": "원본 gru_tokenizer*, multiword_splitter*, model_morphodita_parsito*의 실측된 바이트·수치 경계와 1:1 C++ 교차 검증 패리티를 일치시키면서 불변식 F-1(손상 바이너리 거부·패닉 금지·결정론)과 DQ-14(#[non_exhaustive] 외부 생성 가능성)를 동시에 충족하기 위함이다.",
+    "affected_crates": [
+      "udpipe-tokenizer"
+    ]
   }
 ]

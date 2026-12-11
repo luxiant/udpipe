@@ -51,7 +51,7 @@ flowchart TD
 | `.` | `udpipe` | 최상위 공개 라이브러리 파사드입니다. `udpipe-infra` 기반 타입, `udpipe-core` 전체 공개 표면, 그리고 `udpipe-tokenizer` 전체 공개 표면(`GenericTokenizer`, `CzechTokenizer`, `GruTokenizer`, `GruMatrix`, `GruCellWeights`, `GruTokenizerParams`, `MultiwordSplitter`, `MultiwordExpander`, `TokenizerModel`, `Detokenizer`, `TokenizerOptions`, `new_generic_tokenizer`, `generic_tokenizer`를 지원하는 통합 `new_input_format`)을 루트 및 `pub mod infra`, `pub mod core`, `pub mod tokenizer` 경로로 재노출합니다. |
 | `crates/udpipe-infra` | `udpipe-infra` | 1계층 기반 인프라 크레이트입니다. 상위 도메인(문장, 토크나이저, 신경망)에 전혀 의존하지 않으며 8개 모듈로 완결됩니다. |
 | `crates/udpipe-core` | `udpipe-core` | 2계층 핵심 도메인·입출력·파이프라인·데이터셋·평가 크레이트입니다. `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않고 7개 모듈로 완결됩니다(`DQ-20`~`DQ-29`). |
-| `crates/udpipe-tokenizer` | `udpipe-tokenizer` | 3계층 토큰화·문장 분리·다중어 분리·`.udpipe` 토크나이저 백엔드·디토크나이저 크레이트입니다. `udpipe-core`와 `udpipe-infra`만 참조하며 외부 크레이트 직접 의존 0건을 유지한 채 9개 공개 모듈과 내부 공유 `url_detector`로 완결됩니다(`DQ-30`~`DQ-38`). |
+| `crates/udpipe-tokenizer` | `udpipe-tokenizer` | 3계층 토큰화·문장 분리·다중어 분리·`.udpipe` 토크나이저 백엔드·디토크나이저 크레이트입니다. `udpipe-core`와 `udpipe-infra`만 참조하며 외부 크레이트 직접 의존 0건을 유지한 채 9개 공개 모듈과 내부 공유 `url_detector`로 완결됩니다(`DQ-30`~`DQ-39`). |
 | `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`)와 5단계 통합 CI(`cargo xtask ci`)를 집행합니다. |
 
 ---
@@ -114,7 +114,7 @@ flowchart TD
 
 ## 6. `udpipe-tokenizer` 모듈 아키텍처 (`tokenizer-1` · `tokenizer-2` 구현 완료)
 
-`crates/udpipe-tokenizer`는 `udpipe-core`와 `udpipe-infra` 위에 구축되는 3계층 크레이트이며 외부 크레이트를 직접 의존하지 않습니다(`DQ-30`~`DQ-38`). 1차 페이즈(`tokenizer-1`)에서 공통 2계층 래퍼, 공유 URL·이메일 검출기, 규칙 토크나이저 2종, 통합 입력 포맷 팩토리, 통계 디토크나이저를 완결했고, 2차 페이즈(`tokenizer-2`)에서 순수 안전 Rust `f32` 양방향 GRU 신경망 토크나이저, 다중어 분리기, `.udpipe` 섹션 1 직접 적재 백엔드를 추가해 호스트 `g++` 기반 원본 C++ 1:1 출력 패리티 검증까지 마쳤습니다.
+`crates/udpipe-tokenizer`는 `udpipe-core`와 `udpipe-infra` 위에 구축되는 3계층 크레이트이며 외부 크레이트를 직접 의존하지 않습니다(`DQ-30`~`DQ-39`). 1차 페이즈(`tokenizer-1`)에서 공통 2계층 래퍼, 공유 URL·이메일 검출기, 규칙 토크나이저 2종, 통합 입력 포맷 팩토리, 통계 디토크나이저를 완결했고, 2차 페이즈(`tokenizer-2`)에서 순수 안전 Rust `f32` 양방향 GRU 신경망 토크나이저, 다중어 분리기, `.udpipe` 섹션 1 직접 적재 백엔드를 추가해 호스트 `g++` 기반 원본 C++ 1:1 출력 패리티 검증까지 마쳤습니다.
 
 | 모듈 | 상태 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
 |---|---|---|---|
@@ -125,9 +125,9 @@ flowchart TD
 | `czech` | `tokenizer-1` 완료 | `CzechTokenizer` (`Send + Sync`, `Tokenizer`) | `CzechTokenizerLanguage::{Czech, Slovak}`, 소수점 쉼표(`[.,]`), 체코어 고유 105건·슬로바키아어 고유 101건 소문자 약어 테이블(`to_lowercase_char`), `TokenizerSection::Czech` 생성자를 제공합니다(`merge_hyphenated`는 `O-3` 이연 경계에 따라 비활성, `DQ-31`, `DQ-34`). |
 | `factory` | `tokenizer-1` 완료 | `new_generic_tokenizer`, `new_input_format` | `generic_tokenizer` 및 `generic_tokenizer=<opts>`를 `GenericTokenizer` 기반으로 생성하고, 나머지 입력 포맷(`conllu`, `horizontal`, `vertical`)을 `udpipe_core::new_input_format`에 위임합니다. 최상위 `udpipe::new_input_format`으로 승격 재노출됩니다(`DQ-31`, `DQ-33`). |
 | `detokenizer` | `tokenizer-1` 완료 | `Detokenizer` (`#[non_exhaustive]`, `Send + Sync`) | 참조 평문의 소문자화·카테고리화 접미사 배열(Suffix Array) 2종과 6단계 백오프 점수로 `SpaceAfter=No`를 복원합니다. 손상되거나 정렬·비중첩 규칙을 위반한 다중어 토큰 범위는 `UdpipeError::Format`으로 거부합니다(`DQ-32`, `DQ-34`). |
-| `gru` | `tokenizer-2` 완료 | `GruTokenizer`, `GruMatrix`, `GruCellWeights`, `GruTokenizerParams` (`#[non_exhaustive]`, `Send + Sync`) | 외부 ML 크레이트 없이 `dim ∈ {16, 24, 64}` 양방향 GRU `f32` 추론, NFKD·`U+3001`/`U+3002`·`unknown_chars` 폴백, 공유 `url_detector` 결합, 슬라이딩 윈도우 및 `allow_spaces` 동작을 순수 안전 Rust로 구현합니다. `from_payload`, `from_section`, `from_params`, `to_payload_bytes`를 제공하며 비정상 헤더·스칼라·비유한 부동소수·비유효 카테고리 비트·후행 바이트를 `UdpipeError::BinaryCodec`으로 거부합니다(`DQ-35`, `DQ-38`). |
-| `multiword` | `tokenizer-2` 완료 | `MultiwordSplitter` (`#[non_exhaustive]`, `Send + Sync`, `MultiwordExpander`) | `MultiwordSplitterSection`(버전 `1..=2`)을 UTF-8 바이트 반전 `BTreeMap` 규칙 테이블(`full_rules`, `suffix_rules`)로 디코딩하고 `to_payload_bytes` 왕복 직렬화를 제공합니다. 스칼라 단위 소문자 바이트 길이 누적으로 유효 UTF-8 접두사를 슬라이스하며, `UPPER_ALL`/`UPPER_FIRST`/`UPPER_OTHER` 대소문자 복원과 `MultiwordToken` `MISC` 배치를 수행합니다(`DQ-36`, `DQ-38`). |
-| `model` | `tokenizer-2` 완료 | `TokenizerModel` (`#[non_exhaustive]`, `Send + Sync`, `Tokenizer`, `ModelBackend`) | `UdpipeContainer`를 통해 `.udpipe` 섹션 1(`Generic`/`Czech`/`Gru` 및 선택적 `MultiwordSplitter`)을 외부 변환 없이 직접 스트리밍 적재하고 `Pipeline`과 종단간 연결합니다. 토크나이저 미포함 모델(`has_tokenizer == 0`)은 적재를 허용하되 `new_tokenizer` 호출 시 `UdpipeError::Model`을 반환하며, 태깅·파싱 요청에는 `UdpipeError::Model`을 반환하고 `legacy_sections()`로 레거시 스킵 진단을 노출합니다(`DQ-37`, `DQ-38`, `term:tokenizer-model`). |
+| `gru` | `tokenizer-2` 완료 | `GruTokenizer`, `GruMatrix`, `GruCellWeights`, `GruTokenizerParams` (`#[non_exhaustive]`, `Send + Sync`) | 외부 ML 크레이트 없이 `dim ∈ {16, 24, 64}` 양방향 GRU `f32` 추론, NFKD·`U+3001`/`U+3002`·`unknown_chars` 폴백, 공유 `url_detector` 결합, 슬라이딩 윈도우 및 `allow_spaces` 동작을 순수 안전 Rust로 구현합니다. `from_payload`, `from_section`, `from_params`, `to_payload_bytes`를 제공하며 비정상 헤더·스칼라·비유한 부동소수·비유효 카테고리 비트·후행 바이트를 `UdpipeError::BinaryCodec`으로 거부합니다(`DQ-35`, `DQ-38`, `DQ-39`). |
+| `multiword` | `tokenizer-2` 완료 | `MultiwordSplitter` (`#[non_exhaustive]`, `Send + Sync`, `MultiwordExpander`) | `MultiwordSplitterSection`(버전 `1..=2`)을 UTF-8 바이트 반전 `BTreeMap` 규칙 테이블(`full_rules`, `suffix_rules`)로 디코딩하고 `to_payload_bytes` 왕복 직렬화를 제공합니다. 스칼라 단위 소문자 바이트 길이 누적으로 유효 UTF-8 접두사를 슬라이스하며, `UPPER_ALL`/`UPPER_FIRST`/`UPPER_OTHER` 대소문자 복원과 `MultiwordToken` `MISC` 배치를 수행합니다(`DQ-36`, `DQ-38`, `DQ-39`). |
+| `model` | `tokenizer-2` 완료 | `TokenizerModel` (`#[non_exhaustive]`, `Send + Sync`, `Tokenizer`, `ModelBackend`) | `UdpipeContainer`를 통해 `.udpipe` 섹션 1(`Generic`/`Czech`/`Gru` 및 선택적 `MultiwordSplitter`)을 외부 변환 없이 직접 스트리밍 적재하고 `Pipeline`과 종단간 연결합니다. 토크나이저 미포함 모델(`has_tokenizer == 0`)은 적재를 허용하되 `new_tokenizer` 호출 시 `UdpipeError::Model`을 반환하며, 태깅·파싱 요청에는 `UdpipeError::Model`을 반환하고 `legacy_sections()`로 레거시 스킵 진단을 노출합니다(`DQ-37`, `DQ-38`, `DQ-39`, `term:tokenizer-model`). |
 
 ---
 
