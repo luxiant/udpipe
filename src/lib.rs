@@ -12,6 +12,7 @@
 // DD:DQ-28 — Re-export core-2 lemma, dataset, and evaluator APIs at top-level facade.
 // DD:DQ-33 — Re-export udpipe-tokenizer facade and promote top-level new_input_format.
 // DD:DQ-38 — Re-export GruTokenizer, MultiwordSplitter, TokenizerModel, and MultiwordExpander at top-level facade.
+// DD:DQ-44 — Re-export udpipe-neural tensor, MST decoder, and WEmbeddingProvider APIs at top-level facade.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
@@ -25,6 +26,11 @@ pub use udpipe_core::{
 pub use udpipe_infra::{
     BinaryDecoder, BinaryEncoder, BinaryLimits, LzmaLimits, NamedValues, UdpipeContainer,
     UdpipeError, UdpipeResult,
+};
+pub use udpipe_neural::{
+    HttpWEmbeddingConfig, HttpWEmbeddingProvider, MstOptions, MstResult, NoneProvider,
+    PrecomputedProvider, RootConstraint, Tensor, TensorView, WEmbeddingBatch, WEmbeddingProvider,
+    chu_liu_edmonds, chu_liu_edmonds_with_options,
 };
 pub use udpipe_tokenizer::{
     CzechTokenizer, Detokenizer, GenericTokenizer, GruCellWeights, GruMatrix, GruTokenizer,
@@ -45,4 +51,9 @@ pub mod core {
 /// Rule/GRU tokenizers, multiword splitter, `.udpipe` tokenizer model, and detokenizer re-exported from `udpipe-tokenizer`.
 pub mod tokenizer {
     pub use udpipe_tokenizer::*;
+}
+
+/// Pure safe Rust `f32` tensor kernels, RNN cells, MST decoder, and contextual embedding providers re-exported from `udpipe-neural`.
+pub mod neural {
+    pub use udpipe_neural::*;
 }

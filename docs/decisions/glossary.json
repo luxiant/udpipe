@@ -15,7 +15,7 @@
     "id": "term:udpipe-bundle",
     "term": "UDPipe Native Bundle",
     "phase": "infra-1",
-    "definition": "TensorFlow 체크포인트와 mappings.pickle을 대체하는 무의존성 Rust 모델 아카이브 포맷으로, options.json 호환 매니페스트, 어휘 매핑, f32 또는 INT8 가중치 블롭으로 구성된다."
+    "definition": "TensorFlow 체크포인트와 mappings.pickle을 대체하는 무의존성 Rust 모델 아카이브 포맷으로, 매직 바이트와 명시적 포맷 버전, options.json 호환 매니페스트, 어휘 매핑, 정규 f32 가중치 블롭으로 구성된다."
   },
   {
     "id": "term:udpipe-container",

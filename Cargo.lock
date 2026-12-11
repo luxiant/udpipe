@@ -118,6 +118,7 @@ version = "0.1.0"
 dependencies = [
  "udpipe-core",
  "udpipe-infra",
+ "udpipe-neural",
  "udpipe-tokenizer",
 ]
 
@@ -139,6 +140,17 @@ dependencies = [
  "thiserror",
  "unicode-general-category",
  "unicode-normalization",
+]
+
+[[package]]
+name = "udpipe-neural"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "udpipe-core",
+ "udpipe-infra",
+ "udpipe-tokenizer",
 ]
 
 [[package]]

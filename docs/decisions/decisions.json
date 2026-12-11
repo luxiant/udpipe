@@ -75,8 +75,8 @@
     "id": "DQ-7",
     "title": "경량 자체 신경망 연산 코어와 WEmbeddingProvider 3종 격리 계약",
     "phase": "infra-1",
-    "status": "확정",
-    "summary": "대형 외부 ML 프레임워크 없이 경량 자체 텐서·연산 계층을 구축하고 가중치 저장소에 f32와 채널별 INT8 다형성을 선설계하며, 컨텍스트 임베딩은 WEmbeddingProvider 트레이트 아래 NoneProvider, HttpWEmbeddingProvider, PrecomputedProvider의 3종 기본 공급자로 격리한다.",
+    "status": "대체됨",
+    "summary": "대형 외부 ML 프레임워크 없이 경량 자체 텐서·연산 계층을 구축하고 가중치 저장소에 f32와 채널별 INT8 다형성을 선설계하며, 컨텍스트 임베딩은 WEmbeddingProvider 트레이트 아래 NoneProvider, HttpWEmbeddingProvider, PrecomputedProvider의 3종 기본 공급자로 격리한다. [neural-1에서 DQ-40(추론 코어 f32 단일 정본화, 양자화 철회 및 학습 feature candle 격리 이원화)으로 대체됨.]",
     "rationale": "코어 크레이트의 의존성 비대화와 TensorFlow 1.x 및 2.x 환경 충돌을 해소하면서도 추후 양자화와 로컬 임베딩 확장을 수용하기 위함이다.",
     "affected_crates": [
       "udpipe"
@@ -454,6 +454,67 @@
     "rationale": "원본 gru_tokenizer*, multiword_splitter*, model_morphodita_parsito*의 실측된 바이트·수치 경계와 1:1 C++ 교차 검증 패리티를 일치시키면서 불변식 F-1(손상 바이너리 거부·패닉 금지·결정론)과 DQ-14(#[non_exhaustive] 외부 생성 가능성)를 동시에 충족하기 위함이다.",
     "affected_crates": [
       "udpipe-tokenizer"
+    ]
+  },
+  {
+    "id": "DQ-40",
+    "title": "추론 코어 순수 안전 Rust f32 단일 정본화, 양자화 철회 및 학습 feature candle 격리 이원화 계약",
+    "phase": "neural-1",
+    "status": "확정",
+    "summary": "DQ-7을 대체하여 추론과 학습 백엔드의 이원화 경계와 정밀도 기준을 확정한다. 첫째, 추론 코어(crates/udpipe-neural)는 대형 외부 ML 프레임워크를 배제한 순수 안전 Rust(#![deny(unsafe_code)]) f32 단일 정본 연산 계층으로 완결하고, 컨텍스트 임베딩은 WEmbeddingProvider 트레이트 아래 NoneProvider, PrecomputedProvider, HttpWEmbeddingProvider 3종 기본 공급자로 격리한다. 둘째, INT8 사후 양자화, 별도의 고빈도 단어 문자 인코딩 캐시, 3단계 실행 프로파일(Fast, Balanced, Exact)은 사용자 경험의 연속성과 원본 f32 기준선 충실성 원칙에 따라 프로젝트 범위에서 제외하고 이연 항목 O-4를 철회 닫힘으로 처분한다. 셋째, 자동미분과 역전파가 필요한 후속 training 아크(crates/udpipe-train)에서만 최상위 udpipe 크레이트의 선택적 train feature 뒤로 candle을 불변식 F-2 내부 격리 원칙에 따라 도입하며, udpipe-neural이 소유하는 정규 UDPipe Native Bundle v1 f32 레이아웃을 양쪽 백엔드의 단일 계약으로 삼는다.",
+    "rationale": "추론 전용 대다수 사용자에게는 외부 ML 프레임워크 의존 없는 가벼운 단일 크레이트와 원본 UDPipe 2 f32 정확도를 보장하면서, 학습 아크의 자동미분·가속 요구는 선택적 feature로 격리해 수용하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-41",
+    "title": "crates/udpipe-neural 워크스페이스 편입, 순수 안전 Rust f32 텐서·연산 코어 및 evaluator 릴리스 결함 해소 계약",
+    "phase": "neural-1",
+    "status": "확정",
+    "summary": "crates/udpipe-neural을 udpipe -> udpipe-neural -> udpipe-tokenizer -> udpipe-core -> udpipe-infra 단방향 계층(edition = \"2024\", [lints] workspace = true, #![deny(unsafe_code)], #![warn(missing_docs)])으로 워크스페이스에 편입하고, 순수 안전 Rust f32 텐서 컨테이너(Tensor)와 기본 연산 커널(행렬 곱셈 matmul, 선형 투영, 임베딩 조회, 활성화 함수 tanh·sigmoid·relu, 수치 안정적 softmax/log_softmax, LSTM/GRU 순환 셀, Biaffine 점수 연산)을 구현한다. 차원 불일치, 인덱스 범위 이탈, 비유한 값(NaN/Inf) 입력은 패닉 없이 UdpipeError::Tensor로 거부하며, udpipe2.py의 실제 TensorFlow RNN 게이트 배열·forget_bias·리셋 게이트 결합 위치·양방향 결합 방식·Biaffine 편향 항은 neural-1 STOP-0 실측 결과와 일치시킨다. 아울러 선행 크레이트 crates/udpipe-core/src/evaluator.rs의 --release 프로필 빌드 결함(#[cfg(debug_assertions)] 가드 불일치)을 함께 수정하고 cargo test --workspace --release 통과를 검증한다.",
+    "rationale": "외부 머신러닝 프레임워크 없이 후속 neural-2의 UDPipe 2 다중 태스크 추론 엔진이 사용할 결정론적이고 메모리 안전한 f32 연산 기반을 확립하고, 릴리스 프로필 빌드 검증 경로의 기존 결함을 해소하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe-core",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-42",
+    "title": "순수 안전 Rust Chu-Liu-Edmonds 최대 신장 트리(MST) 디코더 계약",
+    "phase": "neural-1",
+    "status": "확정",
+    "summary": "crates/udpipe-neural/src/mst.rs에 비투영적 의존 구문 분석을 위한 Chu-Liu-Edmonds 최대 신장 트리(MST) 디코더를 순수 안전 Rust로 구현한다. 입력 점수 행렬의 정방 형상 검증과 비유한 값(NaN/Inf) 거부(UdpipeError::Tensor), 단일 루트 제약 모드(single_root = true)와 복수 루트 허용 모드(single_root = false), 그리고 동일 점수 간선에 대한 결정론적 동률 해소 규칙을 보장한다. udpipe2.py가 ufal.chu_liu_edmonds에 전달하는 점수 행렬의 축 배치, 대각선 마스킹, single_root 적용 알고리즘은 neural-1 STOP-0 원본 실측 결과와 일치시킨다.",
+    "rationale": "C++ TurboParser Cython 바인딩(ufal.chu_liu_edmonds) 의존을 제거하고 의존 구문 분석 트리를 순수 Rust에서 결정론적으로 복원하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-43",
+    "title": "컨텍스트 임베딩 공급자 경계(WEmbeddingProvider) 및 기본 3종 공급자 계약",
+    "phase": "neural-1",
+    "status": "확정",
+    "summary": "crates/udpipe-neural/src/wembedding.rs에 WEmbeddingProvider: Send + Sync 트레이트와 문장 배치 단위 요청·응답 타입(#[non_exhaustive])을 정의하고, 기본 3종 공급자인 NoneProvider(무임베딩, 차원 0), PrecomputedProvider(사전 계산 임베딩 파일 적재·조회), HttpWEmbeddingProvider(신규 외부 크레이트 없이 std::net::TcpStream 기반 최소 HTTP/1.1 클라이언트와 설정 가능한 타임아웃 제공)를 구현한다. 미지원 URL 스킴(예: TLS가 필요한 https://), 연결·타임아웃 오류, 비정상 HTTP 상태 코드 및 손상된 페이로드는 무음 폴백 없이 UdpipeError로 거부하며, wembedding_service의 실제 HTTP 엔드포인트·요청·응답 포맷과 사전 계산 임베딩(.npz 등)의 키·압축·npy 헤더 레이아웃은 neural-1 STOP-0 원본 실측 결과와 일치시킨다.",
+    "rationale": "대형 Transformer 컨텍스트 임베딩을 코어 추론 크레이트에서 완전히 격리하면서도 기존 wembedding_service HTTP 서버 및 오프라인 사전 계산 워크플로와의 호환성을 유지하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-44",
+    "title": "neural-1 신규 외부 의존성 0건 유지, 최상위 파사드 1차 재노출 및 검증 기준 계약",
+    "phase": "neural-1",
+    "status": "확정",
+    "summary": "neural-1에서도 루트 [workspace.dependencies]에 신규 외부 크레이트를 추가하지 않고 crates/udpipe-neural이 표준 라이브러리, 워크스페이스 내부 크레이트(udpipe-tokenizer, udpipe-core, udpipe-infra), 그리고 기존 승인 크레이트(serde, serde_json, 내부 격리)만 참조하도록 제한한다. 최상위 udpipe 크레이트에 udpipe-neural을 연결하여 udpipe::neural 모듈과 neural-1 핵심 공개 기호(Tensor, MST 디코더 진입점, WEmbeddingProvider, NoneProvider, PrecomputedProvider, HttpWEmbeddingProvider)를 선행 재노출하고, 외부 크레이트 시점의 통합 테스트(tests/neural_facade.rs), docs/architecture.md 및 GEMINI.md 갱신, cargo xtask ci 5단계 통과, 그리고 cargo test --workspace --release 통과를 neural-1 완료 기준으로 삼는다.",
+    "rationale": "DQ-14의 순수 안전 Rust 우선 및 시점 중립성 원칙을 준수하면서 후속 neural-2의 UDPipe 2 신경망 그래프와 네이티브 번들 v1 포맷 구현을 위한 검증된 기반을 확정하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
     ]
   }
 ]

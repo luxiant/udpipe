@@ -1257,10 +1257,13 @@ fn align_words(gold_words: &[UdWord], system_words: &[UdWord]) -> Alignment {
         }
     }
 
-    // Sanity check static sorted arrays used for binary search in debug builds.
-    debug_assert!(is_strictly_sorted(&CONTENT_DEPRELS));
-    debug_assert!(is_strictly_sorted(&FUNCTIONAL_DEPRELS));
-    debug_assert!(is_strictly_sorted(&UNIVERSAL_FEATURES));
+    // DD:DQ-41 — Guard debug-only table monotonicity checks so release builds compile cleanly.
+    #[cfg(debug_assertions)]
+    {
+        debug_assert!(is_strictly_sorted(&CONTENT_DEPRELS));
+        debug_assert!(is_strictly_sorted(&FUNCTIONAL_DEPRELS));
+        debug_assert!(is_strictly_sorted(&UNIVERSAL_FEATURES));
+    }
 
     alignment
 }

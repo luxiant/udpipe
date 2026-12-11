@@ -21,7 +21,7 @@
     "phase": "infra-1",
     "summary": "코어 신경망 크레이트의 기본 의존성으로 candle, burn, ort, safetensors 같은 대형 외부 머신러닝 프레임워크를 채택하는 안을 기각한다.",
     "rationale": "UDPipe의 GRU 토크나이저와 UDPipe 2 다중 태스크 신경망은 소형 순환·선형 구조로 최적화되어 있어, 대형 프레임워크 도입 시 바이너리 크기, 의존성 트리, 빌드 시간, 외부 타입 격리 비용이 과도하게 커지기 때문이다.",
-    "alternative": "DQ-7에 따라 경량 자체 텐서·연산 계층을 구축하고 컨텍스트 임베딩은 WEmbeddingProvider 트레이트 뒤로 격리한다."
+    "alternative": "DQ-40(DQ-7 대체)에 따라 추론 코어(udpipe-neural)는 신규 외부 크레이트 0건의 순수 안전 Rust f32 텐서·연산 계층을 구축하고 컨텍스트 임베딩은 WEmbeddingProvider 트레이트 뒤로 격리하며, 자동미분이 필요한 후속 training 아크(udpipe-train)에서만 선택적 train feature 뒤로 candle을 불변식 F-2 내부 격리해 도입한다."
   },
   {
     "id": "rej:swig-c-api-surface",
