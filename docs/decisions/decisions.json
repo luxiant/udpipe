@@ -385,5 +385,16 @@
       "udpipe-tokenizer",
       "udpipe"
     ]
+  },
+  {
+    "id": "DQ-34",
+    "title": "tokenizer-1 STOP-0 원본 실측 사후 판정 세칙(url_detector, wrapper, Generic·Czech, Detokenizer)",
+    "phase": "tokenizer-1",
+    "status": "확정",
+    "summary": "STOP-0 원본 실측 및 C++ 교차 검증을 바탕으로 crates/udpipe-tokenizer의 네 가지 세부 계약을 확정한다. 첫째, 공유 URL·이메일 검출기(url_detector.rs)는 미사용 파일인 src/utils/url_detector.cpp가 아니라 generic_tokenizer·czech_tokenizer·gru_tokenizer가 실제로 공유하는 ragel_tokenizer::ragel_url_email 문법 및 버전 분기(version == 0 비활성, 1 v1 urlpath, >= 2 v2 괄호 균형·유니코드 u_alnum urlpath)를 정본으로 구현한다. 둘째, TokenizerOptions는 normalized_spaces, presegmented, ranges 3개 bool 필드만 수용하고 레거시 joint_with_parsing*을 포함한 그 외 모든 키를 UdpipeError::InvalidOption으로 거부하며, presegmented == true일 때 udpipe_core::new_presegmented_tokenizer로 감싼다. TokenSpan은 UTF-8 바이트 범위(byte_start, byte_len)와 유니코드 스칼라 범위(char_start, char_len)를 함께 보관하고, 후속 tokenizer-2용 다중어 분리 훅 MultiwordExpander는 fn append_token(&self, form: &str, misc: &str, sentence: &mut Sentence) -> UdpipeResult<()> 시그니처로 선설계하며, TokenizerInputFormat은 morphodita_tokenizer_wrapper.cpp의 공백·unicode_offset 누적, MISC 기록 순서 및 주석 생성 규칙을 일치시킨다. 셋째, GenericTokenizer와 CzechTokenizer는 DEFAULT_VERSION = 2와 url_email_version = if version <= 1 { 1 } else { 2 }를 적용하고 from_section(&TokenizerSection)은 변형 불일치 시 UdpipeError::Model을 반환하며, CzechTokenizer는 rej:udpipe1-tagger-parser 및 O-3 경계에 따라 형태소 사전 없는 모드(merge_hyphenated 비활성)로 구현하고 체코어 고유 105건·슬로바키아어 고유 101건 소문자 약어 테이블과 udpipe_infra::unicode::to_lowercase_char를 사용한다. 넷째, Detokenizer는 접미사 배열(Suffix Array) 2종(data_lowercased, data_categorized)과 6단계 백오프 점수 기반 통계 디토크나이저(new(plain_text: &str) -> Self, detokenize(&self, sentence: &mut Sentence) -> UdpipeResult<()>)로 구현하되, 평문 불일치·빈 문장·빈 평문은 Ok(())로 처리하고 손상되었거나 정렬·비중첩 규칙을 위반한 MultiwordToken 범위는 UdpipeError::Format으로 거부한다.",
+    "rationale": "원본 src/tokenizer/* 및 src/morphodita/tokenizer/*의 실측 동작과 일치시키면서 불변식 F-1(패닉 금지·미지 옵션 거부·결정론)과 호스트 g++ 원본 C++ 1:1 교차 검증 패리티를 동시에 충족하기 위함이다.",
+    "affected_crates": [
+      "udpipe-tokenizer"
+    ]
   }
 ]

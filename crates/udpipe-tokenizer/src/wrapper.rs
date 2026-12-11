@@ -8,6 +8,7 @@
 
 // DD:DQ-14 — Mark TokenizerOptions #[non_exhaustive] for forward compatibility.
 // DD:DQ-30 — Implement TokenizerOptions and TokenizerInputFormat implementing udpipe_core::InputFormat.
+// DD:DQ-34 — Enforce 3-flag TokenizerOptions, presegmented wrapping, MISC ordering, and UdpipeResult MultiwordExpander hook.
 // DD:term:raw-tokenizer — Wrap any RawTokenizer into a full CoNLL-U InputFormat stream.
 // DD:F-1 — Reject unknown tokenizer options explicitly without silent fallback.
 

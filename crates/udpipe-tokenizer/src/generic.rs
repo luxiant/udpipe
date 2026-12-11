@@ -7,6 +7,7 @@
 // DD:DQ-14 — Keep GenericTokenizer pure safe Rust with deterministic behavior.
 // DD:DQ-30 — Implement udpipe_core::Tokenizer as a stateless Send + Sync struct.
 // DD:DQ-31 — Implement GenericTokenizer matching generic_tokenizer.rl versions 1 and 2.
+// DD:DQ-34 — Apply DEFAULT_VERSION = 2, url_email_version clamping, and strict TokenizerSection::Generic validation.
 
 use udpipe_core::{InputFormat, Tokenizer};
 use udpipe_infra::container::TokenizerSection;

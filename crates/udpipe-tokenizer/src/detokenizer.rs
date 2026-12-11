@@ -7,6 +7,7 @@
 
 // DD:DQ-14 — Mark Detokenizer #[non_exhaustive] and implement in pure safe Rust.
 // DD:DQ-32 — Implement suffix-array statistical Detokenizer with UdpipeResult validation.
+// DD:DQ-34 — Build lowercased/categorized suffix arrays, 6-step backoff scoring, and reject malformed MWT ranges.
 // DD:F-1 — Reject malformed multiword token ranges without panicking; deterministic suffix sort.
 
 use udpipe_core::{Sentence, TokenMisc};

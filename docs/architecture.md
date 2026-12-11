@@ -114,17 +114,17 @@ flowchart TD
 
 ## 6. `udpipe-tokenizer` 모듈 아키텍처 (`tokenizer-1` 완료 · `tokenizer-2` 예정)
 
-`crates/udpipe-tokenizer`는 `udpipe-core`와 `udpipe-infra` 위에 구축되는 3계층 크레이트이며 외부 크레이트를 직접 의존하지 않습니다(`DQ-30`~`DQ-33`). 1차 페이즈(`tokenizer-1`)에서 공통 2계층 래퍼, 공유 URL·이메일 검출기, 규칙 토크나이저 2종, 통합 입력 포맷 팩토리, 통계 디토크나이저를 완결하고 호스트 `g++` 기반 원본 C++ 28종 코퍼스 1:1 출력 패리티 검증을 통과했습니다.
+`crates/udpipe-tokenizer`는 `udpipe-core`와 `udpipe-infra` 위에 구축되는 3계층 크레이트이며 외부 크레이트를 직접 의존하지 않습니다(`DQ-30`~`DQ-34`). 1차 페이즈(`tokenizer-1`)에서 공통 2계층 래퍼, 공유 URL·이메일 검출기, 규칙 토크나이저 2종, 통합 입력 포맷 팩토리, 통계 디토크나이저를 완결하고 호스트 `g++` 기반 원본 C++ 28종 코퍼스 1:1 출력 패리티 검증을 통과했습니다.
 
 | 모듈 | 상태 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
 |---|---|---|---|
-| `raw` | `tokenizer-1` 완료 | `TokenSpan`, `RawTokenizer`, `MultiwordExpander` | 바이트 범위와 유니코드 스칼라 범위를 함께 보관하는 `TokenSpan`, 저수준 문장 단위 토큰 추출 트레이트 `RawTokenizer`, 그리고 `UdpipeResult<()>`로 오류를 전파하는 후속 다중어 분리 훅 `MultiwordExpander`를 정의합니다(`DQ-30`, `term:raw-tokenizer`). |
-| `wrapper` | `tokenizer-1` 완료 | `TokenizerOptions` (`#[non_exhaustive]`), `TokenizerInputFormat` | `normalized_spaces`, `presegmented`, `ranges` 3종 옵션만 수용해 미지 키(레거시 `joint_with_parsing` 포함)를 `UdpipeError::InvalidOption`으로 거부합니다. 원본 `morphodita_tokenizer_wrapper`와 동일하게 공백 누적, `TokenRange` 누적, 내부 공백 정규화, `MISC` 기록 순서, `# newdoc`/`# newpar`/`# sent_id`/`# text` 생성 및 `new_presegmented_tokenizer` 결합을 수행합니다(`DQ-30`). |
-| `url_detector` (내부) | `tokenizer-1` 완료 | 내부 공유 모듈 (`tokenize_url_email`) | `ragel_tokenizer::ragel_url_email` 문법과 버전 분기(`0` 비활성, `1` v1 `urlpath`, `>= 2` v2 괄호 균형·유니코드 `u_alnum` `urlpath`)를 순수 안전 Rust로 구현해 `GenericTokenizer`, `CzechTokenizer` 및 후속 `GruTokenizer`가 공유합니다(`DQ-31`). |
-| `generic` | `tokenizer-1` 완료 | `GenericTokenizer` (`Send + Sync`, `Tokenizer`) | `udpipe_infra::unicode::CategoryMask` 기반의 순수 안전 Rust 범용 규칙 토크나이저(`version` 1~2, 긴급 문장 분할, 1문자 대문자 이니셜 예외)와 `TokenizerSection::Generic` 생성자를 제공합니다(`DQ-31`). |
-| `czech` | `tokenizer-1` 완료 | `CzechTokenizer` (`Send + Sync`, `Tokenizer`) | `CzechTokenizerLanguage::{Czech, Slovak}`, 소수점 쉼표(`[.,]`), 체코어 고유 105건·슬로바키아어 고유 101건 소문자 약어 테이블(`to_lowercase_char`), `TokenizerSection::Czech` 생성자를 제공합니다(`merge_hyphenated`는 `O-3` 이연 경계에 따라 비활성, `DQ-31`). |
+| `raw` | `tokenizer-1` 완료 | `TokenSpan`, `RawTokenizer`, `MultiwordExpander` | 바이트 범위와 유니코드 스칼라 범위를 함께 보관하는 `TokenSpan`, 저수준 문장 단위 토큰 추출 트레이트 `RawTokenizer`, 그리고 `UdpipeResult<()>`로 오류를 전파하는 후속 다중어 분리 훅 `MultiwordExpander`를 정의합니다(`DQ-30`, `DQ-34`, `term:raw-tokenizer`). |
+| `wrapper` | `tokenizer-1` 완료 | `TokenizerOptions` (`#[non_exhaustive]`), `TokenizerInputFormat` | `normalized_spaces`, `presegmented`, `ranges` 3종 옵션만 수용해 미지 키(레거시 `joint_with_parsing` 포함)를 `UdpipeError::InvalidOption`으로 거부합니다. 원본 `morphodita_tokenizer_wrapper`와 동일하게 공백 누적, `TokenRange` 누적, 내부 공백 정규화, `MISC` 기록 순서, `# newdoc`/`# newpar`/`# sent_id`/`# text` 생성 및 `new_presegmented_tokenizer` 결합을 수행합니다(`DQ-30`, `DQ-34`). |
+| `url_detector` (내부) | `tokenizer-1` 완료 | 내부 공유 모듈 (`tokenize_url_email`) | `ragel_tokenizer::ragel_url_email` 문법과 버전 분기(`0` 비활성, `1` v1 `urlpath`, `>= 2` v2 괄호 균형·유니코드 `u_alnum` `urlpath`)를 순수 안전 Rust로 구현해 `GenericTokenizer`, `CzechTokenizer` 및 후속 `GruTokenizer`가 공유합니다(`DQ-31`, `DQ-34`). |
+| `generic` | `tokenizer-1` 완료 | `GenericTokenizer` (`Send + Sync`, `Tokenizer`) | `udpipe_infra::unicode::CategoryMask` 기반의 순수 안전 Rust 범용 규칙 토크나이저(`version` 1~2, 긴급 문장 분할, 1문자 대문자 이니셜 예외)와 `TokenizerSection::Generic` 생성자를 제공합니다(`DQ-31`, `DQ-34`). |
+| `czech` | `tokenizer-1` 완료 | `CzechTokenizer` (`Send + Sync`, `Tokenizer`) | `CzechTokenizerLanguage::{Czech, Slovak}`, 소수점 쉼표(`[.,]`), 체코어 고유 105건·슬로바키아어 고유 101건 소문자 약어 테이블(`to_lowercase_char`), `TokenizerSection::Czech` 생성자를 제공합니다(`merge_hyphenated`는 `O-3` 이연 경계에 따라 비활성, `DQ-31`, `DQ-34`). |
 | `factory` | `tokenizer-1` 완료 | `new_generic_tokenizer`, `new_input_format` | `generic_tokenizer` 및 `generic_tokenizer=<opts>`를 `GenericTokenizer` 기반으로 생성하고, 나머지 입력 포맷(`conllu`, `horizontal`, `vertical`)을 `udpipe_core::new_input_format`에 위임합니다. 최상위 `udpipe::new_input_format`으로 승격 재노출됩니다(`DQ-31`, `DQ-33`). |
-| `detokenizer` | `tokenizer-1` 완료 | `Detokenizer` (`#[non_exhaustive]`, `Send + Sync`) | 참조 평문의 소문자화·카테고리화 접미사 배열(Suffix Array) 2종과 6단계 백오프 점수로 `SpaceAfter=No`를 복원합니다. 손상되거나 정렬·비중첩 규칙을 위반한 다중어 토큰 범위는 `UdpipeError::Format`으로 거부합니다(`DQ-32`). |
+| `detokenizer` | `tokenizer-1` 완료 | `Detokenizer` (`#[non_exhaustive]`, `Send + Sync`) | 참조 평문의 소문자화·카테고리화 접미사 배열(Suffix Array) 2종과 6단계 백오프 점수로 `SpaceAfter=No`를 복원합니다. 손상되거나 정렬·비중첩 규칙을 위반한 다중어 토큰 범위는 `UdpipeError::Format`으로 거부합니다(`DQ-32`, `DQ-34`). |
 | `gru` · `multiword` · `.udpipe` 백엔드 | `tokenizer-2` 예정 | `GruTokenizer`, `MultiwordSplitter`, `.udpipe` 토크나이저 모델 백엔드 | `UdpipeContainer`의 압축 해제된 GRU 페이로드(16/24/64차원 양방향 GRU, NFKD 임베딩 폴백, 슬라이딩 윈도우)와 다중어 분리기(버전 1~2 전체·접미사 규칙)를 직접 적재해 `ModelBackend`로 연결할 예정입니다. |
 
 ---

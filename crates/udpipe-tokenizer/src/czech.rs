@@ -8,6 +8,7 @@
 // DD:DQ-14 — Keep CzechTokenizer pure safe Rust with deterministic sorted lookup.
 // DD:DQ-30 — Implement udpipe_core::Tokenizer as a stateless Send + Sync struct.
 // DD:DQ-31 — Implement CzechTokenizer (Czech/Slovak, version 1..=2) with original abbreviations.
+// DD:DQ-34 — Keep merge_hyphenated inactive without morpho dictionary and use 105 Czech / 101 Slovak lowercased abbreviations.
 
 use udpipe_core::{InputFormat, Tokenizer};
 use udpipe_infra::container::{CzechTokenizerLanguage, TokenizerSection};
