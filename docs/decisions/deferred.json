@@ -1,0 +1,52 @@
+[
+  {
+    "id": "O-1",
+    "title": ".udpipe 바이너리 컨테이너 코덱, 압축 알고리즘 및 모델 버전 헤더 구현",
+    "phase": "infra-1",
+    "status": "살아 있음",
+    "close_reason": null,
+    "trigger": "infra-1 STOP-0에서 ../udpipe-original/udpipe/udpipe-main/src/utils/와 src/model/의 바이너리 레이아웃과 압축 방식을 실측한 뒤 infra-2에서 소비한다.",
+    "summary": ".udpipe 파일의 매직 헤더, 버전 번호, 압축 스트림 알고리즘, 가변 길이 정수 인코딩 및 레거시 태거·파서 섹션 안전 스킵 코덱 구현을 infra-2로 이연한다.",
+    "rationale": "실측 전에는 외부 압축 크레이트 승인 여부와 스트림 버퍼링 인터페이스를 확정할 수 없기 때문이다."
+  },
+  {
+    "id": "O-2",
+    "title": "UDPipe 2 네이티브 번들 포맷 사양 및 오프라인 1회 변환 도구",
+    "phase": "infra-1",
+    "status": "살아 있음",
+    "close_reason": null,
+    "trigger": "neural 아크에서 신경망 파라미터 구조가 확정되고 training 아크에서 패키징을 구현할 때 소비한다.",
+    "summary": "기존 TensorFlow 체크포인트와 mappings.pickle을 pickle 없는 무의존성 Rust 번들 포맷으로 변환하는 스키마와 유틸리티 구현을 neural 및 training 아크로 이연한다.",
+    "rationale": "신경망 레이어 텐서 배치와 어휘 매핑 테이블 구조가 확정되어야 정확한 번들 스키마를 고정할 수 있기 때문이다."
+  },
+  {
+    "id": "O-3",
+    "title": "체코어 PDT-C 모델용 선택적 morphodita 형태소 사전 조회 경계",
+    "phase": "infra-1",
+    "status": "살아 있음",
+    "close_reason": null,
+    "trigger": "neural 아크에서 udpipe2.py의 ufal.morphodita 호출 경로를 실측하고 처리 범위를 확정할 때 소비한다.",
+    "summary": "체코어 PDT-C 모델에서 선택적으로 요구되는 morphodita 형태소 사전 조회 기능의 수용 방식과 바이너리 적재 범위를 neural 아크로 이연한다.",
+    "rationale": "일반 다국어 UDPipe 2 모델에는 불필요한 특수 경로이므로 신경망 모델 구조 실측 이후 별도 판단이 필요하기 때문이다."
+  },
+  {
+    "id": "O-4",
+    "title": "대칭 채널별 INT8 가중치 사후 양자화 및 고빈도 문자 인코딩 캐시 도입",
+    "phase": "infra-1",
+    "status": "살아 있음",
+    "close_reason": null,
+    "trigger": "neural 아크에서 f32 기준선 추론 엔진과 원본 수치 패리티 검증이 완료된 뒤 후속 경량화 페이즈에서 소비한다.",
+    "summary": "BiRNN 가중치, 단어 임베딩, 대규모 출력 투영층에 대한 대칭 채널별 INT8 사후 양자화(Biaffine·정규화·소프트맥스 f32 유지), 고빈도 단어 문자 인코딩 캐시, 3단계 실행 프로파일(Fast, Balanced, Exact) 구현을 이연한다.",
+    "rationale": "f32 기준선의 원본 패리티를 먼저 확보해야 양자화 도입 시 발생하는 정확도 변동과 성능 개선 폭을 정확히 분리해 측정할 수 있기 때문이다."
+  },
+  {
+    "id": "O-5",
+    "title": "코어 외부의 선택적 로컬 Transformer WEmbeddingProvider 크레이트 확장",
+    "phase": "infra-1",
+    "status": "살아 있음",
+    "close_reason": null,
+    "trigger": "service 아크 종결 이후 로컬 인프로세스 컨텍스트 임베딩 수요와 경량 실행 요구가 확정될 때 발화한다.",
+    "summary": "기본 3종 WEmbeddingProvider(None, Http, Precomputed) 외에 로컬 양자화 Transformer 인코더를 별도 선택적 크레이트로 제공하는 확장을 이연한다.",
+    "rationale": "초기 전 아크 동안 코어 크레이트의 경량성과 빌드 속도를 유지하기 위함이다."
+  }
+]

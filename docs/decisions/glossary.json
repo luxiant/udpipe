@@ -1,0 +1,20 @@
+[
+  {
+    "id": "term:annotation-tasks",
+    "term": "AnnotationTasks",
+    "phase": "infra-1",
+    "definition": "Pipeline이 Annotator에 전달하는 활성 작업 집합 비트마스크(tag, lemma, parse)로, UDPipe 2의 공유 BiRNN 인코더를 중복 실행하지 않고 요청된 출력 헤드만 선택적으로 디코딩하기 위한 내부 계약이다."
+  },
+  {
+    "id": "term:wembedding-provider",
+    "term": "WEmbeddingProvider",
+    "phase": "infra-1",
+    "definition": "UDPipe 2 모델이 요구하는 문장 단위 컨텍스트 임베딩을 코어 신경망에서 격리해 공급하는 트레이트 경계로, 기본 구현으로 NoneProvider, HttpWEmbeddingProvider, PrecomputedProvider의 3종을 제공한다."
+  },
+  {
+    "id": "term:udpipe-bundle",
+    "term": "UDPipe Native Bundle",
+    "phase": "infra-1",
+    "definition": "TensorFlow 체크포인트와 mappings.pickle을 대체하는 무의존성 Rust 모델 아카이브 포맷으로, options.json 호환 매니페스트, 어휘 매핑, f32 또는 INT8 가중치 블롭으로 구성된다."
+  }
+]

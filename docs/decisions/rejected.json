@@ -1,0 +1,34 @@
+[
+  {
+    "id": "rej:udpipe1-tagger-parser",
+    "title": "UDPipe 1 morphodita 평균 퍼셉트론 태거 및 parsito 전이 파서 포팅 기각",
+    "phase": "infra-1",
+    "summary": "UDPipe 1의 레거시 morphodita 형태소 태거와 parsito 전이 기반 의존 구문 파서를 별도 호환 백엔드로 포팅하는 안을 기각한다.",
+    "rationale": "UDPipe 2의 공유 BiRNN 및 MST 그래프 파서와 아키텍처, 표제어 생성 방식, 학습 루프가 모두 상이하여 병렬 유지 시 중복 부채와 파이프라인 복잡도가 과도하게 증가하기 때문이다.",
+    "alternative": "DQ-4에 따라 UDPipe 1에서는 유니코드, 문장 입출력, 토크나이저·다중어 분리·디토크나이저, 선택적 체코어 PDT-C 사전만 흡수하고 태깅·표제어·파싱은 UDPipe 2로 일원화한다."
+  },
+  {
+    "id": "rej:pickle-serialization",
+    "title": "Rust 런타임 내 Python pickle 역직렬화 지원 기각",
+    "phase": "infra-1",
+    "summary": "UDPipe 2의 mappings.pickle(프로토콜 3)을 Rust 런타임에서 직접 파싱하고 실행하는 안을 기각한다.",
+    "rationale": "pickle은 Python VM 객체 모델에 강하게 결합되어 있고 임의 코드 실행 등 보안 위험과 결정론 훼손 우려가 크기 때문이다.",
+    "alternative": "DQ-8과 O-2에 따라 JSON 및 경량 바이너리 기반의 무의존성 네이티브 Rust 번들 포맷과 오프라인 1회 변환 도구를 제공한다."
+  },
+  {
+    "id": "rej:heavy-ml-frameworks",
+    "title": "candle·burn·ort·safetensors 등 대형 외부 ML 프레임워크 코어 도입 기각",
+    "phase": "infra-1",
+    "summary": "코어 신경망 크레이트의 기본 의존성으로 candle, burn, ort, safetensors 같은 대형 외부 머신러닝 프레임워크를 채택하는 안을 기각한다.",
+    "rationale": "UDPipe의 GRU 토크나이저와 UDPipe 2 다중 태스크 신경망은 소형 순환·선형 구조로 최적화되어 있어, 대형 프레임워크 도입 시 바이너리 크기, 의존성 트리, 빌드 시간, 외부 타입 격리 비용이 과도하게 커지기 때문이다.",
+    "alternative": "DQ-7에 따라 경량 자체 텐서·연산 계층을 구축하고 컨텍스트 임베딩은 WEmbeddingProvider 트레이트 뒤로 격리한다."
+  },
+  {
+    "id": "rej:swig-c-api-surface",
+    "title": "구식 C++ 원시 시그니처 및 SWIG 아웃 파라미터 API 직역 기각",
+    "phase": "infra-1",
+    "summary": "더 이상 직접 사용되지 않는 C++ 원시 인터페이스와 SWIG 제약으로 생성된 camelCase 및 ProcessingError 아웃 파라미터 패턴을 Rust에 그대로 직역하는 안을 기각한다.",
+    "rationale": "실제 사용자층은 Python Wrapper(ufal.udpipe)와 udpipe2 표면을 통해 UDPipe를 사용하며, 아웃 파라미터 패턴은 Rust의 Result 기반 에러 전파 및 불변식 F-1과 충돌하기 때문이다.",
+    "alternative": "DQ-6과 DQ-9에 따라 Python Wrapper와 udpipe2의 개념적 표면은 유지하되 Result<T, UdpipeError>와 snake_case로 정렬한다."
+  }
+]
