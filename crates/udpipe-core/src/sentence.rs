@@ -187,6 +187,7 @@ impl Word {
         }
     }
 
+    // DD:DQ-24 — Initialize all five root fields to <root> alongside MultiwordToken::feats and Sentence helpers.
     /// Creates the virtual root node (`id = 0`) initialized with [`ROOT_FORM`]
     /// across `form`, `lemma`, `upostag`, `xpostag`, and `feats`.
     #[must_use]

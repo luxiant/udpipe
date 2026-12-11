@@ -65,6 +65,7 @@ pub trait InputFormat: Send {
     }
 }
 
+// DD:DQ-24 — Route generic_tokenizer to UdpipeError::Model, reject unknown formats/options, and preserve FORM/LEMMA underscores.
 /// Creates a streaming [`InputFormat`] from a UDPipe format specification string
 /// such as `"conllu"`, `"conllu=v1"`, `"horizontal"`, or `"vertical"`.
 ///

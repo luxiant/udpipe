@@ -308,6 +308,7 @@ struct EpeProperties<'a> {
     feats: &'a str,
 }
 
+// DD:DQ-24 — Serialize EPE properties with deterministic original key order via isolated serde_json.
 impl Serialize for EpeProperties<'_> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -495,6 +496,7 @@ impl OutputFormat for MatxinOutputFormat {
         Ok(())
     }
 
+    // DD:DQ-24 — Emit closing </corpus> only for non-empty Matxin documents and escape four XML entities.
     fn finish_document(&mut self, writer: &mut dyn Write) -> UdpipeResult<()> {
         if self.sentences > 0 {
             writer.write_all(b"</corpus>\n")?;

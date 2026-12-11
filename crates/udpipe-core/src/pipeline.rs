@@ -253,6 +253,7 @@ impl<'a> Pipeline<'a> {
     /// Disabled component sentinel (`"none"`), matching `ufal.udpipe.Pipeline.NONE`.
     pub const NONE: &'static str = "none";
 
+    // DD:DQ-24 — Eagerly validate backend capabilities in Pipeline::new and keep Pipeline Send + Sync with immediate block splitting.
     /// Constructs and eagerly validates a UDPipe [`Pipeline`].
     ///
     /// - `input`: `""` defaults to `"conllu"`; `"tokenize"`, `"tokenizer"`, and
