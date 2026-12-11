@@ -118,6 +118,7 @@ version = "0.1.0"
 dependencies = [
  "udpipe-core",
  "udpipe-infra",
+ "udpipe-tokenizer",
 ]
 
 [[package]]
@@ -138,6 +139,14 @@ dependencies = [
  "thiserror",
  "unicode-general-category",
  "unicode-normalization",
+]
+
+[[package]]
+name = "udpipe-tokenizer"
+version = "0.1.0"
+dependencies = [
+ "udpipe-core",
+ "udpipe-infra",
 ]
 
 [[package]]

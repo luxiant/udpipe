@@ -10,6 +10,7 @@
 // DD:DQ-18 — Re-export binary, lzma, and container infrastructure at top-level facade.
 // DD:DQ-23 — Re-export udpipe-core sentence, format, and pipeline types at top-level facade.
 // DD:DQ-28 — Re-export core-2 lemma, dataset, and evaluator APIs at top-level facade.
+// DD:DQ-33 — Re-export udpipe-tokenizer facade and promote top-level new_input_format.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
@@ -18,12 +19,15 @@ pub use udpipe_core::{
     DatasetOptions, EmptyNode, EncodedSentence, EvaluationOptions, EvaluationReport, Evaluator,
     FactorKind, FactorMapping, InputFormat, MetricScore, ModelBackend, MultiwordToken,
     NoopModelBackend, OutputFormat, PAD_ID, Pipeline, ROOT_ID, Sentence, TokenMisc, Tokenizer,
-    UNK_ID, Vocabulary, Word, apply_lemma_rule, generate_lemma_rule, new_input_format,
-    new_output_format,
+    UNK_ID, Vocabulary, Word, apply_lemma_rule, generate_lemma_rule, new_output_format,
 };
 pub use udpipe_infra::{
     BinaryDecoder, BinaryEncoder, BinaryLimits, LzmaLimits, NamedValues, UdpipeContainer,
     UdpipeError, UdpipeResult,
+};
+pub use udpipe_tokenizer::{
+    CzechTokenizer, Detokenizer, GenericTokenizer, TokenizerOptions, new_generic_tokenizer,
+    new_input_format,
 };
 
 /// Foundational infrastructure utilities re-exported from `udpipe-infra`.
@@ -34,4 +38,9 @@ pub mod infra {
 /// Core sentence model, I/O formats, and pipeline contracts re-exported from `udpipe-core`.
 pub mod core {
     pub use udpipe_core::*;
+}
+
+/// Rule tokenizers, tokenizer wrapper, and statistical detokenizer re-exported from `udpipe-tokenizer`.
+pub mod tokenizer {
+    pub use udpipe_tokenizer::*;
 }

@@ -34,5 +34,11 @@
     "term": "Lemma Rule",
     "phase": "core-2",
     "definition": "UDPipe 2에서 단어 원형(form)을 표제어(lemma)로 변환하기 위해 대소문자 변환과 접두·접미 편집 또는 절대 치환을 문자열 스크립트로 부호화한 분류 레이블 규칙이다."
+  },
+  {
+    "id": "term:raw-tokenizer",
+    "term": "RawTokenizer",
+    "phase": "tokenizer-1",
+    "definition": "텍스트에서 문장 단위 토큰의 시작 오프셋과 길이 스팬을 추출하는 udpipe-tokenizer 내부 저수준 토큰화 트레이트로, 범용·체코어 규칙 토크나이저와 GRU 신경망 토크나이저가 공통 고수준 TokenizerInputFormat 래퍼와 결합되는 경계이다."
   }
 ]
