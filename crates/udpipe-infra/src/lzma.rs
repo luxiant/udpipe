@@ -159,6 +159,7 @@ impl Default for LzmaProps {
 }
 
 impl LzmaProps {
+    // DD:DQ-19 — Clamp dict_size < 4096 in decode_props and enforce 5-byte header plus full input consumption.
     /// Decodes a 5-byte `props_encoded` header following `LzmaProps_Decode`.
     ///
     /// Rejects `bytes[0] >= 225` (`9 * 5 * 5`) and clamps `dict_size < 4096`

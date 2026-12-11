@@ -84,6 +84,7 @@ impl CzechTokenizerLanguage {
 }
 
 // DD:DQ-14 — Mark TokenizerSection as #[non_exhaustive] for forward format evolution.
+// DD:DQ-19 — Define 3 empirical TokenizerSection variants and reject English, unknown IDs, and out-of-range versions.
 /// Extracted tokenizer factory section from a `.udpipe` container.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -129,6 +130,7 @@ impl MultiwordSplitterSection {
 }
 
 // DD:DQ-14 — Mark LegacySectionSummary as #[non_exhaustive] for forward diagnostics evolution.
+// DD:DQ-19 — Count remaining_bytes as total bytes after Section 1 including peeked num_taggers.
 /// Diagnostic summary of unparsed legacy tagger/parser bytes following Section 1.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
