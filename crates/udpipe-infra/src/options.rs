@@ -31,6 +31,7 @@ impl NamedValues {
         }
     }
 
+    // DD:DQ-13 — Separate pure parse from parse_with_files and preserve duplicate flag and data: rules.
     /// Parses a UDPipe `named_values` option string strictly in memory.
     ///
     /// Rejects `key=file:<path>` entries with [`UdpipeError::InvalidOption`] to

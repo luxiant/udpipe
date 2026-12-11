@@ -485,6 +485,7 @@ pub fn to_uppercase_char(ch: char) -> char {
     }
 }
 
+// DD:DQ-13 — Enforce LUT/LC masks, unilib 1:1 simple case parity tables, and strict UTF-8 errors.
 /// Applies Unicode Simple Titlecase Mapping (1:1 scalar mapping) matching `unilib::unicode::titlecase`.
 #[must_use]
 pub fn to_titlecase_char(ch: char) -> char {

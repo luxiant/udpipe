@@ -95,6 +95,7 @@ pub enum JsonValue {
     Object(BTreeMap<String, JsonValue>),
 }
 
+// DD:DQ-13 — Type core options.json keys with 0/1 flag compatibility and lossless JsonValue extra map.
 /// UDPipe 2 `options.json` manifest representation.
 ///
 /// Matches the 36-key `argparse.Namespace` schema produced by `udpipe2.py` while
