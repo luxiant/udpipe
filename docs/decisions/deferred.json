@@ -3,10 +3,10 @@
     "id": "O-1",
     "title": ".udpipe 바이너리 컨테이너 코덱, 압축 알고리즘 및 모델 버전 헤더 구현",
     "phase": "infra-1",
-    "status": "살아 있음",
-    "close_reason": null,
+    "status": "닫힘",
+    "close_reason": "소비",
     "trigger": "infra-1 STOP-0에서 ../udpipe-original/udpipe/udpipe-main/src/utils/와 src/model/의 바이너리 레이아웃과 압축 방식을 실측한 뒤 infra-2에서 소비한다.",
-    "summary": ".udpipe 파일의 매직 헤더, 버전 번호, 압축 스트림 알고리즘, 가변 길이 정수 인코딩 및 레거시 태거·파서 섹션 안전 스킵 코덱 구현을 infra-2로 이연한다.",
+    "summary": ".udpipe 파일의 매직 헤더, 버전 번호, 압축 스트림 알고리즘, 가변 길이 정수 인코딩 및 레거시 태거·파서 섹션 안전 스킵 코덱 구현을 infra-2로 이연한다. [infra-2에서 DQ-15, DQ-16, DQ-17 구현으로 소비되어 닫힘.]",
     "rationale": "실측 전에는 외부 압축 크레이트 승인 여부와 스트림 버퍼링 인터페이스를 확정할 수 없기 때문이다."
   },
   {

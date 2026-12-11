@@ -1,0 +1,129 @@
+# UDPipe Rust 아키텍처 기준선 (`docs/architecture.md`)
+
+이 문서는 UDPipe 1(C++11)과 UDPipe 2(Python 및 TensorFlow)를 순수 안전 Rust 워크스페이스로 재구성할 때 준수해야 하는 계층 경계, 핵심 모듈 계약, 모델 아티팩트 전략, 그리고 검증 거버넌스의 정본 구조를 기술합니다. 활성 아크, 페이즈 진행 상태, 원장 계수, 결정 동결 목록은 정본인 `GEMINI.md`의 프로젝트 상태 절을 기준으로 삼습니다.
+
+---
+
+## 1. 프로젝트 목표 및 아키텍처 핵심 원칙
+
+본 프로젝트는 기존 UDPipe 사용자가 별다른 마찰 없이 Rust 환경으로 전환할 수 있도록 두 가지 최상위 목표를 동시에 추구합니다.
+
+1. **표면 API 및 사용자 경험 연속성 (`DQ-6`)**: 구식 C++ 원시 시그니처나 SWIG 아웃 파라미터 대신 Python Wrapper(`ufal.udpipe`)의 추론·입출력 표면(`Model`, `Pipeline`, `Sentence`, `Word`, `MultiwordToken`, `EmptyNode`, `InputFormat`, `OutputFormat`)과 `udpipe2`의 데이터셋·평가 표면(`Dataset`, `Evaluator`, `Udpipe2Options`)을 1차 기준으로 삼습니다. 다만 Rust 관용구에 맞추어 아웃 파라미터는 `UdpipeResult<T>`(`Result<T, UdpipeError>`)로 치환하고, 메서드명은 `snake_case`로 정렬하며, 공유 추론 자원은 전역 가변 상태를 제거해 `Send + Sync`를 만족하도록 설계합니다.
+2. **레거시 분절 해소 및 단방향 파이프라인 정렬 (`DQ-5`)**: UDPipe 1과 UDPipe 2 사이에 얽혀 있던 언어·런타임 이원화와 프로세스 분기 우회를 제거하고, 내부 처리 경로를 `InputFormat -> Tokenizer -> Annotator(AnnotationTasks) -> OutputFormat`의 단방향 파이프라인으로 통합합니다. 태깅, 표제어 추출, 의존 구문 분석이 함께 요청될 때는 작업 마스크(`AnnotationTasks`)를 통해 UDPipe 2의 공유 BiRNN 인코더와 컨텍스트 임베딩을 문장 배치당 1회만 계산하고 활성화된 출력 헤드만 디코딩합니다.
+3. **안전성 및 결정론 불변식 (`F-1`)**: 모든 크레이트에 `#![deny(unsafe_code)]`를 기본 적용하며, 프로덕션 경로에서 `.unwrap()`, `.unwrap_or_default()`, `panic!()`, `todo!()`, `unimplemented!()`, 불변식 근거 없는 `.expect()`를 금지합니다. 또한 무작위 해시 시드에 의존하는 비결정적 순회를 배제하여 동일한 입력과 시드에 대해 항상 동일한 결과를 산출합니다.
+4. **시점 중립성 및 폐기·구식화 내성 (`F-2`, `DQ-3`, `DQ-14`)**: 워크스페이스 전역에서 `edition = "2024"`, `resolver = "3"`, `license = "MPL-2.0"`, `stable` 도구 체인을 유지합니다. 루트 `Cargo.toml`의 `[workspace.lints]`에서 `unsafe_code`, `deprecated`, `future_incompatible`, `unused_must_use`를 모두 `deny`로 고정하고 전 멤버가 `[lints] workspace = true`로 상속합니다. 외부 크레이트의 타입과 에러는 공개 API 시그니처에 직접 노출하지 않고 내부 래퍼와 `UdpipeError` 뒤로 격리하며, 확장이 열려 있는 공개 열거형과 설정 구조체에는 `#[non_exhaustive]`를 부여합니다. 또한 C FFI 래퍼(`*-sys`) 도입을 배제하고 표준 라이브러리와 순수 안전 Rust 구현을 우선합니다.
+
+---
+
+## 2. 목표 워크스페이스 6계층 단방향 구조
+
+워크스페이스는 순환 의존을 원천 차단하는 6계층 단방향 의존성 그래프로 구성합니다.
+
+```mermaid
+flowchart TD
+    infra["1계층: udpipe-infra (에러·유니코드·옵션·해시·JSON·바이너리·LZMA1·컨테이너)"]
+    core["2계층: udpipe-core (Sentence·CoNLL-U·6종 입출력·AnnotationTasks·평가)"]
+    tok["3계층: udpipe-tokenizer (GRU·규칙 토크나이저·다중어 분리기·디토크나이저)"]
+    neural["4계층: udpipe-neural (경량 텐서·BiRNN·Biaffine·CLE·WEmbeddingProvider)"]
+    train["5계층: udpipe-train (학습 루프·네이티브 번들 오프라인 변환)"]
+    apps["6계층: udpipe-cli / udpipe-server (CLI 및 HTTP 서빙)"]
+    facade["최상위 파사드: udpipe (공개 API 통합 재노출)"]
+    xtask["검증 도구: xtask (5단계 CI 및 원장·금지 패턴 검사)"]
+
+    infra --> core
+    core --> tok
+    core --> neural
+    tok --> neural
+    neural --> train
+    tok --> apps
+    neural --> apps
+    train --> apps
+    infra --> facade
+    core --> facade
+    tok --> facade
+    neural --> facade
+```
+
+### 현재 구축된 워크스페이스 멤버 (3멤버 기준선)
+
+| 멤버 경로 | 크레이트명 | 역할 및 경계 |
+|---|---|---|
+| `.` | `udpipe` | 최상위 공개 라이브러리 파사드입니다. 기반 타입(`UdpipeError`, `UdpipeResult`, `NamedValues`, `BinaryDecoder`, `BinaryEncoder`, `BinaryLimits`, `LzmaLimits`, `UdpipeContainer`)과 `pub mod infra`를 선행 재노출합니다. |
+| `crates/udpipe-infra` | `udpipe-infra` | 1계층 기반 인프라 크레이트입니다. 상위 도메인(문장, 토크나이저, 신경망)에 전혀 의존하지 않으며 8개 모듈로 완결됩니다. |
+| `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`)와 5단계 통합 CI(`cargo xtask ci`)를 집행합니다. |
+
+---
+
+## 3. UDPipe 1 · UDPipe 2 통합 경계 및 기각 사항
+
+본 프로젝트는 UDPipe 1과 UDPipe 2의 기능을 그대로 중복 포팅하지 않고 명확한 통합 경계(`DQ-4`~`DQ-8`)를 적용합니다.
+
+- **UDPipe 1에서 선별 흡수하는 영역**: 유니코드 분류·정규화·대소문자 사상(`unilib` 대체), 문장 모델과 6종 입출력 형식(CoNLL-U 등), GRU 및 규칙 토크나이저(`Czech`, `Generic`, `Gru`), 다중어 분리기(`MultiwordSplitter`), 디토크나이저, 그리고 선택적 체코어 PDT-C 형태소 사전 조회(`O-3`)만 순수 Rust로 흡수합니다.
+- **UDPipe 2로 일원화하는 영역**: 형태소 태깅(`UPOS`, `XPOS`, `UFeats`), 표제어 추출(`LEMMAS`), 의존 구문 분석(`HEAD`, `DEPREL`)은 모두 UDPipe 2의 공유 BiRNN, 문자·단어·변종 임베딩, Biaffine 어텐션, Chu-Liu-Edmonds(CLE) 최대 신장 트리 디코딩 아키텍처로 일원화합니다. 컨텍스트 임베딩은 `WEmbeddingProvider` 트레이트 아래 `NoneProvider`, `HttpWEmbeddingProvider`, `PrecomputedProvider`의 3종 기본 공급자로 격리합니다(`DQ-7`).
+
+### 기각된 설계안 5종 요약
+
+| 기각 ID | 기각 대상 | 핵심 사유 및 채택 대안 |
+|---|---|---|
+| `rej:udpipe1-tagger-parser` | UDPipe 1 MorphoDiTa 태거 및 Parsito 전이 파서 포팅 | UDPipe 2 신경망과 구조가 상이해 중복 부채가 과도하므로 UDPipe 2로 일원화하고 `.udpipe`에서는 섹션 1만 추출합니다(`DQ-4`, `DQ-17`). |
+| `rej:pickle-serialization` | Rust 런타임 내 Python `pickle` 역직렬화 | Python VM 결합과 보안·결정론 위험 때문에 배제하고 무의존성 네이티브 Rust 번들 포맷과 오프라인 변환 도구를 채택합니다(`DQ-8`, `O-2`). |
+| `rej:heavy-ml-frameworks` | `candle`·`burn`·`ort`·`safetensors` 코어 도입 | 소형 순환·선형 구조 대비 의존성과 격리 비용이 과도하므로 경량 자체 텐서·연산 계층을 구축합니다(`DQ-7`). |
+| `rej:swig-c-api-surface` | C++ 원시 시그니처 및 SWIG 아웃 파라미터 직역 | 실제 사용자층은 Python 표면을 사용하며 아웃 파라미터는 불변식 `F-1`과 충돌하므로 `UdpipeResult<T>`와 `snake_case`로 정렬합니다(`DQ-6`, `DQ-9`). |
+| `rej:external-lzma-crates` | `lzma-rust2`·`xz2`·`lzma-sys` 외부 LZMA 크레이트 도입 | C FFI 빌드 종속성과 외부 유지보수 리스크를 배제하기 위해 순수 안전 Rust raw LZMA1 디코더·인코더를 직접 구현합니다(`DQ-15`). |
+
+---
+
+## 4. `udpipe-infra` 모듈 아키텍처 (완료 기준)
+
+`crates/udpipe-infra`는 아래 8개 모듈로 구성되며, 외부 의존성은 루트 `[workspace.dependencies]`에 승인된 5종(`thiserror`, `serde`, `serde_json`, `unicode-normalization`, `unicode-general-category`)으로 제한됩니다. 5종 크레이트의 어떤 타입이나 에러도 공개 시그니처에 노출되지 않습니다.
+
+| 모듈 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
+|---|---|---|
+| `error` | `UdpipeError` (`#[non_exhaustive]`), `UdpipeResult<T>` | 10종 변형(`Io`, `BinaryCodec`, `Unicode`, `Format`, `InvalidOption`, `Config`, `Model`, `Tensor`, `Unimplemented`, `Internal`)을 제공합니다. `std::io::Error`와 `serde_json::Error`를 내부 `From` 변환으로 격리하며, 미구현 기능은 원장 이연 ID(`deferred_id`)를 실어 명시적으로 반환합니다(`DQ-9`). |
+| `unicode` | `GeneralCategory`, `CategoryMask`, `validate_utf8`, 단순 대소문자 변환, NFC/NFD/NFKC/NFKD | 30개 일반 카테고리와 7대 합성 범주, `LUT`, `LC` 마스크를 제공합니다. `unilib`의 1:1 단순 대소문자 사상 테이블과 엄격한 UTF-8 검증(`UdpipeError::Unicode` 반환)을 구현합니다(`DQ-10`, `DQ-13`). |
+| `options` | `NamedValues` | 세미콜론(`;`)·등호(`=`) 구분 옵션 문자열을 `BTreeMap`에 결정론적으로 저장합니다. 순수 메모리 파서 `parse`(`file:` 거부)와 파일 읽기를 허용하는 `parse_with_files`를 분리하고, `data:<len>:<bytes>` 검증, 중복 플래그 보존 규칙, 왕복 무손실 `format_canonical`을 제공합니다(`DQ-11`, `DQ-13`). |
+| `hash` | `fnv1a_64`, `DeterministicHasher`, `DeterministicBuildHasher`, `DeterministicMap`, `DeterministicSet` | 고정 시드 64비트 FNV-1a 해시와 결정론적 컬렉션 별칭을 제공해 실행 간 해시 및 순회 순서 변동을 차단합니다(`DQ-11`). |
+| `json` | `JsonValue`, `Udpipe2Manifest` (`#[non_exhaustive]`), JSON/JSONL 입출력 | `serde_json::Value`를 자체 `JsonValue` 열거형으로 격리합니다. `udpipe2.py`의 `options.json` 핵심 키를 원본 기본값으로 타입화하고, `parse`/`single_root`의 `0`/`1` 정수 호환 직렬화와 `extra: BTreeMap<String, JsonValue>` 무손실 보존을 제공합니다(`DQ-12`, `DQ-13`). |
+| `binary` | `BinaryLimits` (`#[non_exhaustive]`), `BinaryDecoder`, `BinaryEncoder` | 원본 `binary_decoder.h`/`binary_encoder.h`와 호환되는 리틀 엔디안 기본형, 길이 접두 문자열(`< 255` 1바이트, `>= 255` `0xFF` + `u32` LE), 원시 슬라이스 및 벡터 판독을 제공합니다. 할당 전 `checked_mul`, `remaining()`, 그리고 `BinaryLimits`(기본 문자열 `64 MiB`, 컬렉션 `256 MiB`)를 검사해 OOM을 차단합니다(`DQ-16`). |
+| `lzma` | `LzmaLimits` (`#[non_exhaustive]`), `LzmaProps`, `compute_poor_crc`, `decode_raw_lzma1`, `encode_raw_lzma1`, `decompress_chunk`, `compress_chunk` | 신규 외부 크레이트 0건, `#![deny(unsafe_code)]`로 원본 `compressor_load.cpp`/`compressor_save.cpp`와 비트 수준 호환되는 raw LZMA1(`writeEndMark = 0`) 디코더·인코더 및 UDPipe 청크 프레이밍(`uncompressed_len`, `compressed_len`, `poor_crc`, 5바이트 `props_encoded`)을 구현합니다. 기본 해제 상한 `256 MiB`, 최대 사전 상한 `64 MiB`를 적용하며, `props`의 `dict_size < 4096` 하한 클램핑, 초기 5바이트 헤더(`0x00`), 입력 전량 소비를 검증합니다(`DQ-15`). |
+| `container` | `UdpipeContainer`, `TokenizerSection`, `CzechTokenizerLanguage`, `MultiwordSplitterSection`, `LegacySectionSummary` | `.udpipe` 최상위 헤더(`"morphodita_parsito"` 매직, 버전 `1..=3`, v2+ `[0x7F, 0x7F]` 센티넬)와 섹션 1(토크나이저 `Czech`/`Generic`/`Gru` 및 다중어 분리기 버전 `1..=2`)을 추출하고, 섹션 1 종료 직후의 레거시 태거·파서 바이트는 가중치를 파싱하지 않은 채 `num_taggers`와 잔여 바이트 수만 기록하고 종결합니다(`DQ-17`). |
+
+### 내부 데이터 흐름 (`container` -> `lzma` -> `binary`)
+
+`.udpipe` 바이너리 입력은 `UdpipeContainer::from_bytes_with_limits`에서 `BinaryDecoder`로 최상위 매직·버전·센티넬과 토크나이저 식별자를 판독합니다. `TokenizerSection::Gru`와 `MultiwordSplitterSection`을 만나면 동일한 `BinaryDecoder` 커서 위에서 `lzma::decompress_chunk`를 호출해 `poor_crc`와 5바이트 속성을 검증한 뒤 순수 안전 Rust raw LZMA1 디코더로 압축을 해제합니다. 해제된 원시 페이로드 바이트(`Vec<u8>`)는 후속 `udpipe-tokenizer` 크레이트가 다시 `BinaryDecoder`로 읽어 GRU 가중치와 다중어 규칙 테이블을 구성합니다.
+
+---
+
+## 5. 모델 아티팩트 및 포맷 전략
+
+1. **기존 `.udpipe` 토크나이저 파일 직접 적재 (`DQ-8`, `DQ-17`)**:
+   - 사용자가 기존에 보유한 `.udpipe` 모델 파일을 외부 변환 도구 없이 그대로 적재할 수 있도록 `UdpipeContainer`가 최상위 헤더와 섹션 1을 직접 판독합니다.
+   - 원본 저장소 실측 결과 `.udpipe` 파일은 섹션 1에 토크나이저(`CZECH=0`, `GENERIC=2`, `GRU=3`; `ENGLISH=1`은 원본에서도 직렬화 미지원)와 다중어 분리기를 먼저 배치하고, 섹션 2(`num_taggers`)와 섹션 3(`has_parser`)을 뒤에 배치합니다. 이 구조 덕분에 레거시 태거·파서 가중치를 전혀 해석하지 않고도 토크나이저 섹션만 안전하게 추출할 수 있습니다.
+   - 테스트 및 토크나이저 전용 모델 패키징을 위해 `UdpipeContainer::to_tokenizer_only_bytes`는 섹션 1 뒤에 `num_taggers = 0`, `has_parser = 0`의 2바이트 종결부(`[0x00, 0x00]`)를 기록합니다.
+2. **UDPipe 2 네이티브 번들 포맷 (`DQ-8`, `DQ-14`, `O-2`)**:
+   - TensorFlow 체크포인트와 `mappings.pickle`을 대체하는 자체 네이티브 번들 포맷은 `neural` 및 `training` 아크에서 확정합니다.
+   - `DQ-14`의 자체 포맷 규약에 따라 모든 신규 바이너리·번들·매니페스트 포맷은 고유 매직 바이트와 명시적 포맷 버전 번호를 헤더에 필수로 포함하여, 구버전·신버전 간 비호환 입력을 즉시 식별하고 안전하게 거부할 수 있게 설계합니다.
+
+---
+
+## 6. 거버넌스, 검증 파이프라인 및 이연 현황
+
+### 결정 원장과 5단계 `cargo xtask ci`
+
+- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`), 설계 결정(`decisions.json`), 조건부 이연(`deferred.json`), 기각 설계안(`rejected.json`), 도메인 용어(`glossary.json`)의 5종 JSON 레지스터와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
+- **5단계 자동 검증 (`cargo xtask ci`, `DQ-2`)**:
+  1. `cargo fmt --all -- --check`: 전역 코드 서식 일관성을 검사합니다.
+  2. `cargo clippy --workspace --all-targets -- -D warnings`: 모든 타깃에서 경고를 오류로 차단합니다.
+  3. `cargo test --workspace`: 전 멤버 크레이트의 단위·통합·문서 테스트를 실행합니다.
+  4. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`: 공개 문서 누락과 깨진 링크를 차단합니다.
+  5. `cargo xtask check-ledger`: 원장 5종의 스키마·식별자·번호 연속성, `deferred` 상태와 `close_reason` 상호 정합성, 모든 `.rs` 파일의 `// DD:<ID>` 표지 실존 여부, 프로덕션 소스 내 `unsafe`·금지 패턴(`panic!`, `todo!`, `unimplemented!`, `.unwrap()`, `.unwrap_or_default()`, 근거 없는 `.expect(`) 0건, 그리고 `#[error("...")]` 내 `DD:` 표지 혼입 0건을 검증합니다.
+
+### 조건부 이연 항목 현황
+
+| 이연 ID | 상태 | 대상 영역 및 소비 시점 |
+|---|---|---|
+| `O-1` | **닫힘 (`소비`)** | `.udpipe` 바이너리 컨테이너 코덱, 순수 안전 Rust raw LZMA1, 모델 버전 헤더 및 레거시 섹션 안전 스킵 구현. `infra-2`에서 `DQ-15`, `DQ-16`, `DQ-17` 구현으로 소비되어 닫혔습니다. |
+| `O-2` | 살아 있음 | UDPipe 2 네이티브 번들 포맷 사양 및 오프라인 1회 변환 도구 (`neural` 및 `training` 아크에서 소비 예정). |
+| `O-3` | 살아 있음 | 체코어 PDT-C 모델용 선택적 MorphoDiTa 형태소 사전 조회 경계 (`neural` 아크에서 소비 예정). |
+| `O-4` | 살아 있음 | 대칭 채널별 INT8 사후 양자화, 고빈도 문자 인코딩 캐시, 3단계 실행 프로파일 (`neural` 기준선 검증 이후 소비 예정). |
+| `O-5` | 살아 있음 | 코어 외부의 선택적 로컬 양자화 Transformer `WEmbeddingProvider` 크레이트 확장 (`service` 아크 종결 이후 발화 예정). |

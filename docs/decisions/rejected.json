@@ -30,5 +30,13 @@
     "summary": "더 이상 직접 사용되지 않는 C++ 원시 인터페이스와 SWIG 제약으로 생성된 camelCase 및 ProcessingError 아웃 파라미터 패턴을 Rust에 그대로 직역하는 안을 기각한다.",
     "rationale": "실제 사용자층은 Python Wrapper(ufal.udpipe)와 udpipe2 표면을 통해 UDPipe를 사용하며, 아웃 파라미터 패턴은 Rust의 Result 기반 에러 전파 및 불변식 F-1과 충돌하기 때문이다.",
     "alternative": "DQ-6과 DQ-9에 따라 Python Wrapper와 udpipe2의 개념적 표면은 유지하되 Result<T, UdpipeError>와 snake_case로 정렬한다."
+  },
+  {
+    "id": "rej:external-lzma-crates",
+    "title": "lzma-rust2·xz2·lzma-sys 등 외부 LZMA 압축 크레이트 도입 기각",
+    "phase": "infra-2",
+    "summary": ".udpipe 압축 청크 해제 및 생성을 위해 lzma-rust2, xz2, lzma-sys 같은 외부 LZMA 크레이트를 워크스페이스 의존성으로 추가하는 안을 기각한다.",
+    "rationale": "xz2와 lzma-sys는 C FFI와 네이티브 라이브러리 빌드 종속성을 유발하며, 순수 Rust 외부 크레이트 역시 범용 컨테이너 기능 때문에 모듈이 무겁고 향후 유지보수 중단이나 폐기 위험을 안기 때문이다.",
+    "alternative": "DQ-15에 따라 crates/udpipe-infra/src/lzma.rs에 신규 외부 크레이트 0건으로 순수 안전 Rust raw LZMA1 디코더와 호환 인코더를 직접 구현하고 원본 compressor_load.cpp 및 compressor_save.cpp와 비트 수준으로 대조 검증한다."
   }
 ]

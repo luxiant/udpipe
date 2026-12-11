@@ -2,14 +2,19 @@
 
 use std::io::Cursor;
 
+use udpipe::infra::container::{MultiwordSplitterSection, TokenizerSection};
 use udpipe::infra::hash::{FNV1A_64_OFFSET_BASIS, fnv1a_64, fnv1a_64_str};
 use udpipe::infra::json::{
     JsonValue, Udpipe2Manifest, from_json_str, read_jsonl, to_json_string, write_jsonl,
 };
+use udpipe::infra::lzma::{compress_chunk, decompress_chunk};
 use udpipe::infra::unicode::{
     CategoryMask, category_mask, normalize_nfc, normalize_nfd, to_titlecase, validate_utf8,
 };
-use udpipe::{NamedValues, UdpipeError, UdpipeResult};
+use udpipe::{
+    BinaryDecoder, BinaryEncoder, BinaryLimits, LzmaLimits, NamedValues, UdpipeContainer,
+    UdpipeError, UdpipeResult,
+};
 
 fn parse_and_extract_beam(options: &str) -> UdpipeResult<usize> {
     let parsed = NamedValues::parse(options)?;
@@ -83,4 +88,57 @@ fn facade_exposes_json_and_udpipe2_manifest() {
     write_jsonl(&mut buf, std::slice::from_ref(&manifest)).unwrap();
     let streamed: Vec<Udpipe2Manifest> = read_jsonl(Cursor::new(buf)).unwrap();
     assert_eq!(streamed, vec![manifest]);
+
+    // Verify #[non_exhaustive] construction via Udpipe2Manifest::new from outside udpipe-infra
+    let mut created = Udpipe2Manifest::new("en-ewt");
+    created.threads = 2;
+    assert_eq!(created.model, "en-ewt");
+    assert_eq!(created.threads, 2);
+}
+
+#[test]
+fn facade_exposes_binary_lzma_container_and_non_exhaustive_error_matching() {
+    // BinaryEncoder / BinaryDecoder round-trip via top-level facade
+    let mut enc = BinaryEncoder::new();
+    enc.add_u32(0x1234_5678);
+    enc.add_str("udpipe-infra-2").unwrap();
+    let encoded = enc.into_bytes();
+    let mut dec = BinaryDecoder::with_limits(&encoded, BinaryLimits::default());
+    assert_eq!(dec.next_u32().unwrap(), 0x1234_5678);
+    assert_eq!(dec.next_str().unwrap(), "udpipe-infra-2");
+    assert!(dec.is_end());
+
+    // Raw LZMA1 chunk round-trip via top-level facade
+    let payload = b"UDPipe pure safe Rust raw LZMA1 facade round-trip payload. ".repeat(16);
+    let chunk = compress_chunk(&payload).unwrap();
+    let mut chunk_dec = BinaryDecoder::new(&chunk);
+    let restored = decompress_chunk(&mut chunk_dec, LzmaLimits::default()).unwrap();
+    assert_eq!(restored, payload);
+    assert!(chunk_dec.is_end());
+
+    // UdpipeContainer tokenizer-only round-trip via top-level facade
+    let mwt = MultiwordSplitterSection::new(2, vec![0; 8]).unwrap();
+    let container = UdpipeContainer::new_tokenizer_only(
+        3,
+        Some(TokenizerSection::Gru {
+            version: 2,
+            payload: b"synthetic-gru-network-bytes".to_vec(),
+        }),
+        Some(mwt),
+    )
+    .unwrap();
+    let container_bytes = container.to_tokenizer_only_bytes().unwrap();
+    let parsed = UdpipeContainer::from_bytes(&container_bytes).unwrap();
+    assert_eq!(parsed, container);
+    assert_eq!(parsed.legacy.num_taggers, Some(0));
+    assert_eq!(parsed.legacy.remaining_bytes, 2);
+
+    // Explicit match against #[non_exhaustive] UdpipeError requires a wildcard arm
+    let bad_err = UdpipeContainer::from_bytes(b"\x03bad").unwrap_err();
+    let error_kind = match bad_err {
+        UdpipeError::BinaryCodec(_) => "binary_codec",
+        UdpipeError::Io { .. } => "io",
+        _ => "other",
+    };
+    assert_eq!(error_kind, "binary_codec");
 }

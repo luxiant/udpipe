@@ -96,10 +96,12 @@ pub enum JsonValue {
 }
 
 // DD:DQ-13 — Type core options.json keys with 0/1 flag compatibility and lossless JsonValue extra map.
+// DD:DQ-14 — Mark Udpipe2Manifest as #[non_exhaustive] for forward schema evolution.
 /// UDPipe 2 `options.json` manifest representation.
 ///
 /// Matches the 36-key `argparse.Namespace` schema produced by `udpipe2.py` while
 /// preserving auxiliary and future extension keys losslessly in [`Self::extra`].
+#[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Udpipe2Manifest {
     /// Mini-batch size (`batch_size`).
@@ -241,6 +243,15 @@ impl Default for Udpipe2Manifest {
 }
 
 impl Udpipe2Manifest {
+    /// Creates a new manifest with UDPipe 2 default hyperparameters for `model`.
+    #[must_use]
+    pub fn new(model: impl Into<String>) -> Self {
+        Self {
+            model: model.into(),
+            ..Self::default()
+        }
+    }
+
     /// Splits the comma-separated [`Self::tags`] field into individual non-empty tag names.
     #[must_use]
     pub fn tag_list(&self) -> Vec<&str> {
@@ -578,10 +589,7 @@ mod tests {
             nanos
         ));
 
-        let manifest = Udpipe2Manifest {
-            model: "demo".to_string(),
-            ..Udpipe2Manifest::default()
-        };
+        let manifest = Udpipe2Manifest::new("demo");
         write_json_file(&tmp_path, &manifest).unwrap();
         let loaded: Udpipe2Manifest = read_json_file(&tmp_path).unwrap();
         fs::remove_file(&tmp_path).unwrap();

@@ -7,10 +7,14 @@
 // DD:DQ-3 — Enforce edition 2024 and time-neutral workspace conventions.
 // DD:DQ-6 — Re-export stable top-level facade types for ergonomic Rust usage.
 // DD:DQ-9 — Re-export unified UdpipeError and UdpipeResult<T> at crate root.
+// DD:DQ-18 — Re-export binary, lzma, and container infrastructure at top-level facade.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
-pub use udpipe_infra::{NamedValues, UdpipeError, UdpipeResult};
+pub use udpipe_infra::{
+    BinaryDecoder, BinaryEncoder, BinaryLimits, LzmaLimits, NamedValues, UdpipeContainer,
+    UdpipeError, UdpipeResult,
+};
 
 /// Foundational infrastructure utilities re-exported from `udpipe-infra`.
 pub mod infra {

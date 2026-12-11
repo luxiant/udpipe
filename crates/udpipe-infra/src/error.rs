@@ -6,7 +6,9 @@
 
 use std::fmt;
 
+// DD:DQ-14 — Mark UdpipeError as #[non_exhaustive] for forward API compatibility.
 /// Unified error type shared across all UDPipe workspace crates.
+#[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum UdpipeError {
     /// Filesystem or stream I/O failure.

@@ -16,6 +16,15 @@ serde_json = "1"
 unicode-normalization = "0.1"
 unicode-general-category = "1"
 
+[workspace.lints.rust]
+unsafe_code = "deny"
+deprecated = "deny"
+future_incompatible = { level = "deny", priority = -1 }
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
 [package]
 name = "udpipe"
 version.workspace = true
@@ -25,3 +34,6 @@ rust-version.workspace = true
 
 [dependencies]
 udpipe-infra.workspace = true
+
+[lints]
+workspace = true
