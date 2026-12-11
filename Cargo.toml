@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/udpipe-infra", "xtask"]
+members = [".", "crates/udpipe-infra", "crates/udpipe-core", "xtask"]
 resolver = "3"
 
 [workspace.package]
@@ -10,6 +10,7 @@ rust-version = "1.85"
 
 [workspace.dependencies]
 udpipe-infra = { path = "crates/udpipe-infra" }
+udpipe-core = { path = "crates/udpipe-core" }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -34,6 +35,7 @@ rust-version.workspace = true
 
 [dependencies]
 udpipe-infra.workspace = true
+udpipe-core.workspace = true
 
 [lints]
 workspace = true

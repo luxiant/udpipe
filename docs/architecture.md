@@ -44,12 +44,13 @@ flowchart TD
     neural --> facade
 ```
 
-### 현재 구축된 워크스페이스 멤버 (3멤버 기준선)
+### 현재 구축된 워크스페이스 멤버 (4멤버 기준선)
 
 | 멤버 경로 | 크레이트명 | 역할 및 경계 |
 |---|---|---|
-| `.` | `udpipe` | 최상위 공개 라이브러리 파사드입니다. 기반 타입(`UdpipeError`, `UdpipeResult`, `NamedValues`, `BinaryDecoder`, `BinaryEncoder`, `BinaryLimits`, `LzmaLimits`, `UdpipeContainer`)과 `pub mod infra`를 선행 재노출합니다. |
+| `.` | `udpipe` | 최상위 공개 라이브러리 파사드입니다. `udpipe-infra` 기반 타입(`UdpipeError`, `UdpipeResult`, `NamedValues`, `BinaryDecoder`, `BinaryEncoder`, `BinaryLimits`, `LzmaLimits`, `UdpipeContainer`)과 `udpipe-core` 핵심 도메인 타입(`Sentence`, `Word`, `MultiwordToken`, `EmptyNode`, `TokenMisc`, `InputFormat`, `OutputFormat`, `Pipeline`, `AnnotationTasks`, `ModelBackend`, `NoopModelBackend`)을 루트 및 `pub mod infra`, `pub mod core` 경로로 재노출합니다. |
 | `crates/udpipe-infra` | `udpipe-infra` | 1계층 기반 인프라 크레이트입니다. 상위 도메인(문장, 토크나이저, 신경망)에 전혀 의존하지 않으며 8개 모듈로 완결됩니다. |
+| `crates/udpipe-core` | `udpipe-core` | 2계층 핵심 도메인·입출력·파이프라인 크레이트입니다. `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않습니다(`DQ-20`~`DQ-23`). |
 | `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`)와 5단계 통합 CI(`cargo xtask ci`)를 집행합니다. |
 
 ---
@@ -94,7 +95,22 @@ flowchart TD
 
 ---
 
-## 5. 모델 아티팩트 및 포맷 전략
+## 5. `udpipe-core` 모듈 아키텍처 (`core-1` 구현 완료 · `core-2` 예정)
+
+`crates/udpipe-core`는 1계층 `udpipe-infra` 위에 구축되는 2계층 도메인 크레이트입니다. 신규 외부 크레이트를 추가하지 않고 `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며, 1차 페이즈(`core-1`)에서 아래 4개 모듈을 구현했습니다.
+
+| 모듈 | 상태 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
+|---|---|---|---|
+| `sentence` | `core-1` 완료 | `Sentence`, `Word`, `MultiwordToken`, `EmptyNode` (`#[non_exhaustive]`), `TokenMisc`, `ROOT_FORM` | 0번 가상 루트(`words[0]`)와 1-기반 단어 인덱싱 관례를 유지하면서 `Word::head: Option<usize>`, `real_words`/`real_words_mut`, `MultiwordToken::feats`(CoNLL-U v2 `Typo=Yes`), `unlink_all_words`, `is_empty`, 주석 헬퍼(`has_new_doc`/`new_doc`/`has_new_par`/`new_par`/`sent_id`/`text`), 그리고 `TokenMisc`의 6종 공백 이스케이프와 `SpacesAfter` 규칙을 무손실로 구현합니다(`DQ-20`). |
+| `input_format` | `core-1` 완료 | `InputFormat`, `new_input_format`, `new_conllu_input_format`, `new_horizontal_input_format`, `new_vertical_input_format`, `new_presegmented_tokenizer` | `conllu`(v1/v2), `horizontal`, `vertical` 스트리밍 리더와 사전 분절 토크나이저 래퍼, 그리고 `immediate` 모드용 `split_immediate_blocks`를 제공합니다. CoNLL-U 파서는 열 수·공백 규칙·ID 단조 증가·MWT 범위·`HEAD` 범위를 엄격히 검증해 줄 번호를 포함한 `UdpipeError::Format`을 반환하고, 미지 포맷이나 옵션 키는 `UdpipeError::InvalidOption`으로 거부하며 `generic_tokenizer`는 `UdpipeError::Model`을 반환합니다(`DQ-21`). |
+| `output_format` | `core-1` 완료 | `OutputFormat`, `new_output_format`, 6종 개별 팩토리(`conllu`, `epe`, `matxin`, `horizontal`, `plaintext`, `vertical`) | 6종 출력 형식을 결정론적으로 직렬화합니다. `epe`는 `serde_json`을 내부 격리해 RFC 8259 표준 이스케이프와 원본 동일 키 순서를 보장하고, `matxin`은 외부 XML 크레이트 없이 순수 안전 Rust로 `<`, `>`, `&`, `"` 4종 엔티티 치환과 비어 있지 않은 문서의 `<corpus>` 닫힘을 보장합니다(`DQ-21`). |
+| `pipeline` | `core-1` 완료 | `Pipeline`, `AnnotationTasks`, `AnnotatorOptions`, `Tokenizer`, `Annotator`, `ModelBackend`, `NoopModelBackend` | `Send + Sync` 기반의 단방향 파이프라인(`InputFormat -> Tokenizer -> Annotator(AnnotationTasks) -> OutputFormat`)을 오케스트레이션합니다. `Pipeline::new`에서 입출력 포맷·옵션과 백엔드 지원 여부(`supports_tokenizer`, `supports_tasks`)를 조기 검증하며, `process`는 문서 또는 `immediate` 블록 단위 배치로 `annotate_batch`를 정확히 1회 호출합니다(`DQ-5`, `DQ-22`, `term:model-backend`). |
+| `dataset` | `core-2` 예정 | `Dataset` 및 코퍼스 적재·분할 유틸리티 (예정) | `udpipe2` 데이터셋 적재와 배치 생성 계약을 2차 페이즈(`core-2`)에서 추가할 예정입니다. |
+| `evaluator` | `core-2` 예정 | `Evaluator` 및 CoNLL-18 UD 평가 지표 (예정) | 결정론적 `UPOS`, `XPOS`, `UFeats`, `Lemmas`, `UAS`, `LAS`, `CLAS`, `MLAS`, `BLEX` 평가기를 2차 페이즈(`core-2`)에서 추가할 예정입니다. |
+
+---
+
+## 6. 모델 아티팩트 및 포맷 전략
 
 1. **기존 `.udpipe` 토크나이저 파일 직접 적재 (`DQ-8`, `DQ-17`)**:
    - 사용자가 기존에 보유한 `.udpipe` 모델 파일을 외부 변환 도구 없이 그대로 적재할 수 있도록 `UdpipeContainer`가 최상위 헤더와 섹션 1을 직접 판독합니다.
@@ -106,7 +122,7 @@ flowchart TD
 
 ---
 
-## 6. 거버넌스, 검증 파이프라인 및 이연 현황
+## 7. 거버넌스, 검증 파이프라인 및 이연 현황
 
 ### 결정 원장과 5단계 `cargo xtask ci`
 
