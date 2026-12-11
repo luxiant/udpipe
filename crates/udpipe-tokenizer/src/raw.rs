@@ -2,7 +2,7 @@
 //!
 //! Defines [`TokenSpan`], [`RawTokenizer`], and the optional [`MultiwordExpander`]
 //! post-processing hook shared by rule-based tokenizers (`GenericTokenizer`,
-//! `CzechTokenizer`) and the upcoming neural GRU tokenizer.
+//! `CzechTokenizer`) and the neural GRU tokenizer (`GruTokenizer`).
 
 // DD:DQ-14 — Keep public traits and types free of external crate dependencies.
 // DD:DQ-30 — Define RawTokenizer low-level span contract and MultiwordExpander hook boundary.

@@ -11,6 +11,7 @@
 // DD:DQ-23 — Re-export udpipe-core sentence, format, and pipeline types at top-level facade.
 // DD:DQ-28 — Re-export core-2 lemma, dataset, and evaluator APIs at top-level facade.
 // DD:DQ-33 — Re-export udpipe-tokenizer facade and promote top-level new_input_format.
+// DD:DQ-38 — Re-export GruTokenizer, MultiwordSplitter, TokenizerModel, and MultiwordExpander at top-level facade.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
@@ -26,8 +27,9 @@ pub use udpipe_infra::{
     UdpipeError, UdpipeResult,
 };
 pub use udpipe_tokenizer::{
-    CzechTokenizer, Detokenizer, GenericTokenizer, TokenizerOptions, new_generic_tokenizer,
-    new_input_format,
+    CzechTokenizer, Detokenizer, GenericTokenizer, GruCellWeights, GruMatrix, GruTokenizer,
+    GruTokenizerParams, MultiwordExpander, MultiwordSplitter, TokenizerModel, TokenizerOptions,
+    new_generic_tokenizer, new_input_format,
 };
 
 /// Foundational infrastructure utilities re-exported from `udpipe-infra`.
@@ -40,7 +42,7 @@ pub mod core {
     pub use udpipe_core::*;
 }
 
-/// Rule tokenizers, tokenizer wrapper, and statistical detokenizer re-exported from `udpipe-tokenizer`.
+/// Rule/GRU tokenizers, multiword splitter, `.udpipe` tokenizer model, and detokenizer re-exported from `udpipe-tokenizer`.
 pub mod tokenizer {
     pub use udpipe_tokenizer::*;
 }

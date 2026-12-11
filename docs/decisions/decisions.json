@@ -396,5 +396,53 @@
     "affected_crates": [
       "udpipe-tokenizer"
     ]
+  },
+  {
+    "id": "DQ-35",
+    "title": "순수 안전 Rust GRU 신경망 토크나이저(GruTokenizer) 및 바이너리 디코더 계약",
+    "phase": "tokenizer-2",
+    "status": "확정",
+    "summary": "단방향 계층 구조(udpipe-neural -> udpipe-tokenizer)를 유지하기 위해 외부 ML 또는 행렬 크레이트 없이 crates/udpipe-tokenizer/src/gru.rs에 순수 안전 Rust f32 양방향 GRU 신경망 토크나이저(GruTokenizer, #[non_exhaustive], Send + Sync)를 자족적으로 구현한다. UdpipeContainer가 압축 해제한 TokenizerSection::Gru { version, payload } 페이로드를 BinaryDecoder로 판독하되, 미지원 version(1..=2 이탈)·net_version(1 이외)·dim(16, 24, 64 이외), 비정상 유니코드 스칼라, 비유한 부동소수(NaN/Inf), 후행 잔여 바이트 및 할당 상한 초과는 모두 UdpipeError::BinaryCodec으로 거부한다. GruTokenizer는 RawTokenizer와 udpipe_core::Tokenizer를 구현하고 from_payload, from_section, 그리고 테스트 및 후속 udpipe-train 연동을 위한 호환 직렬화 메서드 to_payload_bytes를 제공하며, 문자 임베딩 조회(NFKD 포함), 공유 url_detector 결합, 슬라이딩 윈도우 및 allow_spaces 세부 경계는 STOP-0 원본 실측 결과와 일치시킨다.",
+    "rationale": "무거운 외부 ML 의존성 없이 기존 .udpipe GRU 토크나이저 바이너리를 순수 안전 Rust로 직접 적재하고 원본과 동일한 토큰·문장 경계 추론을 보장하기 위함이다.",
+    "affected_crates": [
+      "udpipe-tokenizer",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-36",
+    "title": "순수 안전 Rust 다중어 분리기(MultiwordSplitter) 및 MultiwordExpander 연동 계약",
+    "phase": "tokenizer-2",
+    "status": "확정",
+    "summary": "crates/udpipe-tokenizer/src/multiword.rs에 UdpipeContainer의 MultiwordSplitterSection { version, payload }(version 1..=2)를 BinaryDecoder로 디코딩하는 순수 안전 Rust MultiwordSplitter(#[non_exhaustive], Send + Sync)를 구현한다. full_rules와 version >= 2의 suffix_rules(바이트 반전 키 및 진접두사 마커)를 BTreeMap 기반 결정론적 자료구조에 적재하며, 버전 이탈·word_count == 0·비정상 UTF-8·후행 잔여 바이트는 모두 UdpipeError::BinaryCodec으로 거부하고 테스트 및 후속 udpipe-train 연동을 위한 to_payload_bytes를 제공한다. MultiwordSplitter는 udpipe_tokenizer::raw::MultiwordExpander 트레이트를 구현해 TokenizerInputFormat에 직접 주입되며, 소문자화·바이트 반전 조회, 대소문자 패턴 복원 및 MultiwordToken MISC 배치 규칙은 STOP-0 원본 실측 결과와 일치시킨다.",
+    "rationale": ".udpipe 다중어 분리 규칙을 결정론적으로 적재하고, 규칙 토크나이저와 GRU 토크나이저 모두에서 공통 래퍼 훅을 통해 다중어 토큰을 일관되게 분리하기 위함이다.",
+    "affected_crates": [
+      "udpipe-tokenizer",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-37",
+    "title": ".udpipe 토크나이저 직접 적재 백엔드(TokenizerModel) 및 Pipeline 통합 계약",
+    "phase": "tokenizer-2",
+    "status": "확정",
+    "summary": "crates/udpipe-tokenizer/src/model.rs에 기존 .udpipe 파일을 외부 변환 없이 직접 스트리밍 적재하는 TokenizerModel(#[non_exhaustive], Send + Sync)을 구현한다. TokenizerModel::load(path)(I/O 오류 시 UdpipeError::io_with_path 전파), from_bytes(&[u8]), from_container(&UdpipeContainer) 생성자를 제공하고, UdpipeContainer의 TokenizerSection(Generic·Czech·Gru)과 선택적 MultiwordSplitterSection을 조합하여 내부 토크나이저와 Option<Arc<MultiwordSplitter>>를 구성하며 legacy_sections()로 레거시 태거·파서 스킵 진단 메타데이터를 노출한다. 토크나이저 섹션이 없는 .udpipe(has_tokenizer == 0)는 컨테이너 적재를 허용하되 has_tokenizer() == false로 유지하고 new_tokenizer 호출 시 UdpipeError::Model을 반환한다. TokenizerModel은 udpipe_core::Tokenizer와 udpipe_core::ModelBackend를 모두 구현하여 Pipeline과 종단간 연결되며, supports_tasks(tasks)는 tasks.is_empty()일 때만 true를 반환하고 태깅·파싱 요청에는 UdpipeError::Model을 반환한다.",
+    "rationale": "DQ-4와 DQ-8의 .udpipe 직접 적재 원칙 및 DQ-22의 ModelBackend·Pipeline 계약을 연결하여 neural 아크 착수 전에도 .udpipe 기반 순수 Rust 토큰화 파이프라인을 완결하기 위함이다.",
+    "affected_crates": [
+      "udpipe-tokenizer",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-38",
+    "title": "tokenizer-2 신규 외부 의존성 0건 유지, 원본 C++ 1:1 교차 검증, 파사드 완성 및 tokenizer 아크 공식 종결 계약",
+    "phase": "tokenizer-2",
+    "status": "확정",
+    "summary": "tokenizer-2에서도 루트 [workspace.dependencies]에 신규 외부 크레이트를 추가하지 않고 crates/udpipe-tokenizer를 순수 안전 Rust와 워크스페이스 내부 크레이트(udpipe-core, udpipe-infra)만으로 완결한다. 최상위 udpipe 파사드(src/lib.rs 루트 및 udpipe::tokenizer)에 GruTokenizer, MultiwordSplitter, TokenizerModel, MultiwordExpander를 재노출하고 tests/tokenizer_facade.rs에 합성 .udpipe 적재 및 Pipeline 종단간 통합 테스트를 확장한다. 호스트 g++로 /tmp 전용 임시 디렉토리에서 원본 C++ gru_tokenizer, multiword_splitter, model_morphodita_parsito(섹션 1 적재)를 임시 빌드해 합성 GRU·MWT 및 LZMA1 직렬화 합성 .udpipe 컨테이너에 대한 1:1 출력 패리티를 교차 검증한 뒤 임시 산출물을 전량 삭제하며, docs/architecture.md와 GEMINI.md 갱신, 5단계 cargo xtask ci 통과, 그리고 원장 미전사분 0건 달성으로 tokenizer-2 페이즈와 tokenizer 아크를 공식 종결한다.",
+    "rationale": "DQ-14의 순수 안전 Rust 우선 원칙을 지키면서 GRU 신경망 토크나이저와 다중어 분리기의 바이트·수치 패리티를 실측 검증하고, 후속 neural 아크가 참조할 완성된 3계층 토크나이저 기준선을 확정하기 위함이다.",
+    "affected_crates": [
+      "udpipe-tokenizer",
+      "udpipe"
+    ]
   }
 ]

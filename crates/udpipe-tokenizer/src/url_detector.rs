@@ -1,7 +1,7 @@
 //! Shared pure-Rust URL and email detector matching `ragel_tokenizer::ragel_url_email`.
 //!
-//! Used by [`crate::GenericTokenizer`], [`crate::CzechTokenizer`], and the upcoming
-//! neural GRU tokenizer (`tokenizer-2`). Supports `version == 0` (disabled),
+//! Used by [`crate::GenericTokenizer`], [`crate::CzechTokenizer`], and
+//! [`crate::GruTokenizer`]. Supports `version == 0` (disabled),
 //! `version == 1` (legacy `urlpath`), and `version >= 2` (balanced parentheses and
 //! Unicode alphanumeric `urlpath` characters).
 

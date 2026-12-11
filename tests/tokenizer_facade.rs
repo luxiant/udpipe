@@ -4,12 +4,22 @@
 // DD:DQ-31 — Verify GenericTokenizer, CzechTokenizer, and unified new_input_format routing.
 // DD:DQ-32 — Verify Detokenizer external API usability and error propagation.
 // DD:DQ-33 — Verify top-level udpipe::tokenizer re-exports and promoted new_input_format.
+// DD:DQ-35 — Verify external construction and inference of GruTokenizer via public params.
+// DD:DQ-36 — Verify external MultiwordSplitter construction and expansion via TokenizerModel.
+// DD:DQ-37 — Verify TokenizerModel loading from LZMA1-compressed .udpipe bytes and Pipeline integration.
+// DD:DQ-38 — Verify completed top-level udpipe tokenizer facade and Send + Sync contracts.
 
-use udpipe::infra::container::{CzechTokenizerLanguage, TokenizerSection};
+use std::collections::BTreeMap;
+
+use udpipe::infra::container::{
+    CzechTokenizerLanguage, MultiwordSplitterSection, TokenizerSection,
+};
+use udpipe::infra::unicode::CategoryMask;
 use udpipe::{
-    AnnotationTasks, AnnotatorOptions, CzechTokenizer, Detokenizer, GenericTokenizer, InputFormat,
-    ModelBackend, Pipeline, Sentence, TokenMisc, Tokenizer, TokenizerOptions, UdpipeError,
-    UdpipeResult, new_generic_tokenizer, new_input_format,
+    AnnotationTasks, AnnotatorOptions, CzechTokenizer, Detokenizer, GenericTokenizer,
+    GruCellWeights, GruMatrix, GruTokenizer, GruTokenizerParams, InputFormat, ModelBackend,
+    MultiwordSplitter, Pipeline, Sentence, TokenMisc, Tokenizer, TokenizerModel, TokenizerOptions,
+    UdpipeContainer, UdpipeError, UdpipeResult, new_generic_tokenizer, new_input_format,
 };
 
 struct GenericTokenizerBackend {
@@ -47,6 +57,12 @@ fn tokenizer_types_satisfy_send_and_sync() {
 
     assert_send_sync::<GenericTokenizer>();
     assert_send_sync::<CzechTokenizer>();
+    assert_send_sync::<GruTokenizer>();
+    assert_send_sync::<GruMatrix>();
+    assert_send_sync::<GruCellWeights>();
+    assert_send_sync::<GruTokenizerParams>();
+    assert_send_sync::<MultiwordSplitter>();
+    assert_send_sync::<TokenizerModel>();
     assert_send_sync::<Detokenizer>();
     assert_send_sync::<TokenizerOptions>();
     assert_send_sync::<GenericTokenizerBackend>();
@@ -145,4 +161,90 @@ fn facade_detokenizer_restores_spacing_round_trip() {
     assert!(!sents[1].words[4].space_after()); // "test" before ":"
     assert!(!sents[1].words[6].space_after()); // "3,14" before "."
     assert!(!sents[1].words[7].space_after()); // "." before ")"
+}
+
+#[test]
+fn facade_loads_synthetic_lzma_gru_and_mwt_udpipe_model_through_pipeline() {
+    // Construct a synthetic 16-dim BiGRU tokenizer purely via public #[non_exhaustive] constructors:
+    // - Forward GRU emits END_OF_TOKEN on ',' and END_OF_SENTENCE on '.'
+    // - Backward GRU emits END_OF_TOKEN on the character immediately preceding ',' or '.'
+    let dim = 16usize;
+    let mut params = GruTokenizerParams::new(2, 2, 50, false, dim).unwrap();
+    for j in 0..dim {
+        params.gru_fwd.x_z.bias[j] = -10.0;
+        params.gru_fwd.x.weights[j * dim + j] = 2.0;
+
+        params.gru_bwd.x_z.bias[j] = -10.0;
+        params.gru_bwd.x_r.bias[j] = 10.0;
+    }
+    params.gru_bwd.x.weights[0] = 2.0; // row 0, col 0 -> state_bwd[0] on ','
+    params.gru_bwd.x.weights[dim + 1] = 2.0; // row 1, col 1 -> state_bwd[1] on '.'
+    params.gru_bwd.h.weights[3 * dim] = 2.0; // row 3, col 0 -> predecessor of ','
+    params.gru_bwd.h.weights[3 * dim + 1] = 2.0; // row 3, col 1 -> predecessor of '.'
+
+    params.projection_fwd.bias = vec![1.0, 0.0, 0.0];
+    params.projection_fwd.weights[dim] = 5.0; // dim 0 -> END_OF_TOKEN
+    params.projection_fwd.weights[2 * dim + 1] = 5.0; // dim 1 -> END_OF_SENTENCE
+    params.projection_bwd.weights[dim + 3] = 5.0; // bwd dim 3 -> END_OF_TOKEN before punct
+
+    let mut e_eot = vec![0.0_f32; dim];
+    e_eot[0] = 1.0;
+    let mut e_eos = vec![0.0_f32; dim];
+    e_eos[1] = 1.0;
+    params.embeddings.insert(',', e_eot);
+    params.embeddings.insert('.', e_eos);
+    params.unknown_chars.insert(CategoryMask::PO.bits(), ',');
+
+    let gru = GruTokenizer::from_params(params).unwrap();
+
+    // Construct a v2 MultiwordSplitter with full and suffix rules.
+    let mut full = BTreeMap::new();
+    full.insert("del".to_string(), vec!["de".to_string(), "el".to_string()]);
+    let mut suffix = BTreeMap::new();
+    suffix.insert("lo".to_string(), vec!["".to_string(), "lo".to_string()]);
+    let splitter = MultiwordSplitter::new(2, full, suffix).unwrap();
+
+    // Package both into a real LZMA1-compressed .udpipe container binary.
+    let container = UdpipeContainer::new_tokenizer_only(
+        3,
+        Some(TokenizerSection::Gru {
+            version: 2,
+            payload: gru.to_payload_bytes().unwrap(),
+        }),
+        Some(MultiwordSplitterSection::new(2, splitter.to_payload_bytes().unwrap()).unwrap()),
+    )
+    .unwrap();
+    let udpipe_bytes = container.to_tokenizer_only_bytes().unwrap();
+
+    // Load via top-level TokenizerModel and run through udpipe::Pipeline.
+    let model = TokenizerModel::from_bytes(&udpipe_bytes).unwrap();
+    assert_eq!(model.model_version(), 3);
+    assert!(model.has_tokenizer());
+    assert!(model.has_multiword_splitter());
+    assert!(model.supports_tokenizer());
+    assert!(model.supports_tasks(AnnotationTasks::NONE));
+    assert!(!model.supports_tasks(AnnotationTasks::ALL));
+
+    let pipeline = Pipeline::new(
+        &model,
+        "tokenizer=ranges",
+        Pipeline::NONE,
+        Pipeline::NONE,
+        "conllu",
+    )
+    .unwrap();
+    let conllu = pipeline.process("Del dálo, sol. Fin.").unwrap();
+    assert!(conllu.contains("# newdoc\n# newpar\n# sent_id = 1\n# text = Del dálo, sol.\n"));
+    assert!(conllu.contains("1-2\tDel\t_\t_\t_\t_\t_\t_\t_\tTokenRange=0:3\n"));
+    assert!(conllu.contains("1\tDe\t_\t_\t_\t_\t_\t_\t_\t_\n"));
+    assert!(conllu.contains("2\tel\t_\t_\t_\t_\t_\t_\t_\t_\n"));
+    assert!(conllu.contains("3-4\tdálo\t_\t_\t_\t_\t_\t_\t_\tSpaceAfter=No|TokenRange=4:8\n"));
+    assert!(conllu.contains("3\tdá\t_\t_\t_\t_\t_\t_\t_\t_\n"));
+    assert!(conllu.contains("4\tlo\t_\t_\t_\t_\t_\t_\t_\t_\n"));
+    assert!(conllu.contains("5\t,\t_\t_\t_\t_\t_\t_\t_\tTokenRange=8:9\n"));
+    assert!(conllu.contains("6\tsol\t_\t_\t_\t_\t_\t_\t_\tSpaceAfter=No|TokenRange=10:13\n"));
+    assert!(conllu.contains("7\t.\t_\t_\t_\t_\t_\t_\t_\tTokenRange=13:14\n"));
+    assert!(conllu.contains("# sent_id = 2\n# text = Fin.\n"));
+    assert!(conllu.contains("1\tFin\t_\t_\t_\t_\t_\t_\t_\tSpaceAfter=No|TokenRange=15:18\n"));
+    assert!(conllu.contains("2\t.\t_\t_\t_\t_\t_\t_\t_\tSpaceAfter=No|TokenRange=18:19\n"));
 }
