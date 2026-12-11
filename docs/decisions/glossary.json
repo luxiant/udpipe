@@ -28,5 +28,11 @@
     "term": "ModelBackend",
     "phase": "core-1",
     "definition": "udpipe-core의 Pipeline이 토크나이저 생성과 문장 배치 단위 주석 실행(annotate_batch)을 추상화하여 호출하기 위한 Send + Sync 통합 백엔드 트레이트로, 후속 tokenizer 및 neural 아크의 구체 모델 구현이 연결되는 경계이다."
+  },
+  {
+    "id": "term:lemma-rule",
+    "term": "Lemma Rule",
+    "phase": "core-2",
+    "definition": "UDPipe 2에서 단어 원형(form)을 표제어(lemma)로 변환하기 위해 대소문자 변환과 접두·접미 편집 또는 절대 치환을 문자열 스크립트로 부호화한 분류 레이블 규칙이다."
   }
 ]

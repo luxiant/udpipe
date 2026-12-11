@@ -3,9 +3,11 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use udpipe::{
-    AnnotationTasks, AnnotatorOptions, EmptyNode, InputFormat, ModelBackend, MultiwordToken,
-    NoopModelBackend, Pipeline, Sentence, TokenMisc, UdpipeError, UdpipeResult, new_input_format,
-    new_output_format,
+    AnnotationTasks, AnnotatorOptions, Dataset, DatasetBatch, DatasetMappings, DatasetOptions,
+    EmptyNode, EncodedSentence, EvaluationOptions, EvaluationReport, Evaluator, FactorKind,
+    InputFormat, MetricScore, ModelBackend, MultiwordToken, NoopModelBackend, PAD_ID, Pipeline,
+    ROOT_ID, Sentence, TokenMisc, UNK_ID, UdpipeError, UdpipeResult, Vocabulary, apply_lemma_rule,
+    generate_lemma_rule, new_input_format, new_output_format,
 };
 
 struct CountingFacadeBackend {
@@ -192,4 +194,71 @@ fn facade_pipeline_runs_single_batch_and_rejects_unsupported_noop_requests() {
 
     // Verify udpipe::core module path is also accessible
     assert_eq!(udpipe::core::ROOT_FORM, "<root>");
+}
+
+#[test]
+fn facade_exposes_lemma_rules_dataset_batching_and_ud_evaluator() {
+    // 1. Lemma rule round-trip and error reporting via top-level facade.
+    let rule = generate_lemma_rule("děti", "dítě", true);
+    assert_eq!(rule, "↓0;d¦-+í→-+ě");
+    assert_eq!(apply_lemma_rule("děti", &rule).unwrap(), "dítě");
+    assert!(matches!(
+        apply_lemma_rule("ab", "bad-rule"),
+        Err(UdpipeError::Format { .. })
+    ));
+
+    // 2. Dataset construction, mappings JSON round-trip, and length-bucketed batching.
+    assert_eq!((PAD_ID, UNK_ID, ROOT_ID), (0, 1, 2));
+    let mut vocab = Vocabulary::with_special_tokens();
+    let noun_id = vocab.get_or_insert("NOUN");
+    assert_eq!(vocab.id_or_unk("NOUN"), noun_id);
+    assert_eq!(vocab.id_or_unk("OOV"), UNK_ID);
+
+    let conllu = "\
+# sent_id = s1
+1\tThe\tthe\tDET\tDT\tDefinite=Def\t2\tdet\t_\t_
+2\tdogs\tdog\tNOUN\tNNS\tNumber=Plur\t3\tnsubj\t_\t_
+3\tran\trun\tVERB\tVBD\tTense=Past\t0\troot\t_\t_
+
+# sent_id = s2
+1\tHi\thi\tINTJ\tUH\t_\t0\troot\t_\t_
+
+# sent_id = s3
+1\tThe\tthe\tDET\tDT\tDefinite=Def\t2\tdet\t_\t_
+2\tdogs\tdog\tNOUN\tNNS\tNumber=Plur\t0\troot\t_\t_
+
+";
+    let options = DatasetOptions::new().with_max_sentence_len(Some(120));
+    let dataset = Dataset::from_conllu(conllu, None, &options).unwrap();
+    assert_eq!(dataset.len(), 3);
+    let sent0: &EncodedSentence = &dataset.sentences()[0];
+    assert_eq!(sent0.factor_ids(FactorKind::Forms).unwrap()[0], ROOT_ID);
+
+    let mappings_json = dataset.mappings().to_json_string().unwrap();
+    let restored_mappings = DatasetMappings::from_json_str(&mappings_json).unwrap();
+    assert_eq!(&restored_mappings, dataset.mappings());
+
+    let batches: Vec<DatasetBatch> = dataset.batches(2, None).unwrap();
+    assert_eq!(batches.len(), 2);
+    assert_eq!(batches[0].sentence_lengths, vec![1, 2]);
+    assert_eq!(batches[1].sentence_lengths, vec![3]);
+    assert_eq!(
+        dataset.batches(2, Some(7)).unwrap(),
+        dataset.batches(2, Some(7)).unwrap()
+    );
+
+    // 3. Official UD evaluator (13 metrics + table formatting) under #[non_exhaustive].
+    let eval_opts = EvaluationOptions::new().with_single_root(true);
+    let report: EvaluationReport =
+        Evaluator::evaluate_conllu_with_options(conllu, conllu, &eval_opts).unwrap();
+    assert_eq!(report.metrics().len(), 13);
+    let las: &MetricScore = report.metric("LAS").unwrap();
+    assert!((las.f1 - 1.0).abs() < 1e-12);
+    assert!(report.metric("AllTags").is_some());
+    assert!(report.format_table().contains("Metric     | Precision"));
+    assert!(
+        report
+            .format_counts_table()
+            .contains("Metric     | Correct")
+    );
 }

@@ -278,5 +278,53 @@
     "affected_crates": [
       "udpipe-core"
     ]
+  },
+  {
+    "id": "DQ-25",
+    "title": "편집 스크립트 기반 표제어(Lemma) 규칙 엔진(udpipe_core::lemma) 계약",
+    "phase": "core-2",
+    "status": "확정",
+    "summary": "crates/udpipe-core/src/lemma.rs에 udpipe2_dataset.py와 호환되는 편집 스크립트 기반 표제어 규칙 생성(generate_lemma_rule) 및 적용(apply_lemma_rule) 엔진을 구현한다. 손상되었거나 문법에 맞지 않는 규칙 문자열이 전달되면 무음 폴백 없이 UdpipeError::Format을 반환하며, 대소문자 변환, 접두 및 접미 편집, 절대 표제어 규칙, 특수 구분 기호의 정확한 부호화 문법은 STOP-0 원본 실측 결과와 대조하여 결정론적으로 일치시킨다.",
+    "rationale": "UDPipe 2 신경망 태거가 분류하는 표제어 편집 스크립트를 외부 형태소 사전 없이 순수 안전 Rust로 결정론적으로 생성 및 복원하고 불변식 F-1을 충족하기 위함이다.",
+    "affected_crates": [
+      "udpipe-core",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-26",
+    "title": "UDPipe 2 데이터셋, 어휘 매핑 및 길이 버킷 마이크로 배처(udpipe_core::dataset) 계약",
+    "phase": "core-2",
+    "status": "확정",
+    "summary": "crates/udpipe-core/src/dataset.rs에 Vocabulary(Vec<String>과 BTreeMap<String, usize> 기반 결정론적 조회), FactorKind(#[non_exhaustive]), DatasetMappings(#[non_exhaustive], 버전 명시 JSON 직렬화 지원), EncodedSentence, DatasetBatch, Dataset(#[non_exhaustive])을 구현한다. core-1의 Sentence 모델 및 CoNLL-U 파서와 단일 정본으로 연결하며, Dataset::batches(batch_size, seed)는 seed가 None일 때 추론용 문장 길이 정렬 버킷을 구성하고 seed가 Some일 때 외부 난수 크레이트 없이 순수 안전 Rust 결정론적 의사난수 생성기로 재현 가능한 학습용 셔플 배치를 생성한다.",
+    "rationale": "Python pickle 직렬화를 배제하면서 후속 neural 및 training 아크가 즉시 소비할 수 있는 결정론적 어휘 매핑과 길이 버킷 마이크로 배처를 정립하기 위함이다.",
+    "affected_crates": [
+      "udpipe-core",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-27",
+    "title": "공식 Universal Dependencies 12종 평가기(udpipe_core::evaluator) 및 원본 교차 검증 계약",
+    "phase": "core-2",
+    "status": "확정",
+    "summary": "crates/udpipe-core/src/evaluator.rs에 udpipe2_eval.py와 호환되는 공식 Universal Dependencies 평가기(MetricScore, EvaluationReport, Evaluator, 공개 구조체 #[non_exhaustive])를 구현한다. Tokens, Sentences, Words, UPOS, XPOS, UFeats, Lemmas, UAS, LAS, CLAS, MLAS, BLEX 12종 지표와 STOP-0에서 확인되는 보조 지표 및 공식 표 형식 포매터(format_table)를 제공하며, 정답과 예측의 공백 제외 원문이 불일치하거나 입력이 손상된 경우 무음 0점 대신 UdpipeError::Format을 반환하고 원본 udpipe2_eval.py와 수치 일치 교차 검증을 수행한다.",
+    "rationale": "모델 평가와 향후 training 아크의 조기 종료 기준이 되는 공식 UD 지표를 원본 평가 스크립트와 수치 오차 없이 일치시키기 위함이다.",
+    "affected_crates": [
+      "udpipe-core",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-28",
+    "title": "core-2 신규 외부 의존성 0건 유지, 최상위 udpipe 파사드 완성 및 core 아크 종결 기준",
+    "phase": "core-2",
+    "status": "확정",
+    "summary": "core-2에서도 루트 [workspace.dependencies]에 신규 외부 크레이트를 추가하지 않고 crates/udpipe-core를 표준 라이브러리, udpipe-infra, 기존 승인 크레이트(serde, serde_json, 내부 격리)만으로 완결한다. 최상위 udpipe 파사드에 Dataset, DatasetBatch, DatasetMappings, Vocabulary, Evaluator, EvaluationReport, MetricScore, generate_lemma_rule, apply_lemma_rule을 재노출하고 tests/core_facade.rs 통합 테스트를 확장하며, docs/architecture.md의 udpipe-core 절과 GEMINI.md 상태를 갱신하여 5단계 cargo xtask ci 통과 및 미전사분 0건 달성으로 core-2 페이즈와 core 아크를 공식 종결한다.",
+    "rationale": "DQ-14의 표준 라이브러리 및 순수 안전 Rust 우선 원칙을 유지하면서 후속 tokenizer 아크가 참조할 완성된 2계층 코어 기준선을 확정하기 위함이다.",
+    "affected_crates": [
+      "udpipe-core",
+      "udpipe"
+    ]
   }
 ]

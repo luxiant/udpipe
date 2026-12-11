@@ -48,9 +48,9 @@ flowchart TD
 
 | 멤버 경로 | 크레이트명 | 역할 및 경계 |
 |---|---|---|
-| `.` | `udpipe` | 최상위 공개 라이브러리 파사드입니다. `udpipe-infra` 기반 타입(`UdpipeError`, `UdpipeResult`, `NamedValues`, `BinaryDecoder`, `BinaryEncoder`, `BinaryLimits`, `LzmaLimits`, `UdpipeContainer`)과 `udpipe-core` 핵심 도메인 타입(`Sentence`, `Word`, `MultiwordToken`, `EmptyNode`, `TokenMisc`, `InputFormat`, `OutputFormat`, `Pipeline`, `AnnotationTasks`, `ModelBackend`, `NoopModelBackend`)을 루트 및 `pub mod infra`, `pub mod core` 경로로 재노출합니다. |
+| `.` | `udpipe` | 최상위 공개 라이브러리 파사드입니다. `udpipe-infra` 기반 타입(`UdpipeError`, `UdpipeResult`, `NamedValues`, `BinaryDecoder`, `BinaryEncoder`, `BinaryLimits`, `LzmaLimits`, `UdpipeContainer`)과 `udpipe-core` 전체 공개 표면(`Sentence`, `Word`, `MultiwordToken`, `EmptyNode`, `TokenMisc`, `InputFormat`, `OutputFormat`, `Pipeline`, `AnnotationTasks`, `ModelBackend`, `NoopModelBackend`, `generate_lemma_rule`, `apply_lemma_rule`, `Vocabulary`, `FactorKind`, `DatasetMappings`, `DatasetOptions`, `EncodedSentence`, `DatasetBatch`, `Dataset`, `EvaluationOptions`, `MetricScore`, `EvaluationReport`, `Evaluator`)을 루트 및 `pub mod infra`, `pub mod core` 경로로 재노출합니다. |
 | `crates/udpipe-infra` | `udpipe-infra` | 1계층 기반 인프라 크레이트입니다. 상위 도메인(문장, 토크나이저, 신경망)에 전혀 의존하지 않으며 8개 모듈로 완결됩니다. |
-| `crates/udpipe-core` | `udpipe-core` | 2계층 핵심 도메인·입출력·파이프라인 크레이트입니다. `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않습니다(`DQ-20`~`DQ-24`). |
+| `crates/udpipe-core` | `udpipe-core` | 2계층 핵심 도메인·입출력·파이프라인·데이터셋·평가 크레이트입니다. `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않고 7개 모듈로 완결됩니다(`DQ-20`~`DQ-28`). |
 | `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`)와 5단계 통합 CI(`cargo xtask ci`)를 집행합니다. |
 
 ---
@@ -95,9 +95,9 @@ flowchart TD
 
 ---
 
-## 5. `udpipe-core` 모듈 아키텍처 (`core-1` 구현 완료 · `core-2` 예정)
+## 5. `udpipe-core` 모듈 아키텍처 (`core-1` · `core-2` 구현 완료)
 
-`crates/udpipe-core`는 1계층 `udpipe-infra` 위에 구축되는 2계층 도메인 크레이트입니다. 신규 외부 크레이트를 추가하지 않고 `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며, 1차 페이즈(`core-1`)에서 아래 4개 모듈을 구현했습니다.
+`crates/udpipe-core`는 1계층 `udpipe-infra` 위에 구축되는 2계층 도메인 크레이트입니다. 신규 외부 크레이트를 추가하지 않고 `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며, 1차(`core-1`)와 2차(`core-2`) 페이즈를 거쳐 아래 7개 모듈로 완결되었습니다.
 
 | 모듈 | 상태 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
 |---|---|---|---|
@@ -105,8 +105,9 @@ flowchart TD
 | `input_format` | `core-1` 완료 | `InputFormat`, `new_input_format`, `new_conllu_input_format`, `new_horizontal_input_format`, `new_vertical_input_format`, `new_presegmented_tokenizer` | `conllu`(v1/v2), `horizontal`, `vertical` 스트리밍 리더와 사전 분절 토크나이저 래퍼, 그리고 `immediate` 모드용 `split_immediate_blocks`를 제공합니다. CoNLL-U 파서는 열 수·공백 규칙·ID 단조 증가·MWT 범위·`HEAD` 범위를 엄격히 검증해 줄 번호를 포함한 `UdpipeError::Format`을 반환하고, 미지 포맷이나 옵션 키는 `UdpipeError::InvalidOption`으로 거부하며 `generic_tokenizer`는 `UdpipeError::Model`을 반환합니다(`DQ-21`, `DQ-24`). |
 | `output_format` | `core-1` 완료 | `OutputFormat`, `new_output_format`, 6종 개별 팩토리(`conllu`, `epe`, `matxin`, `horizontal`, `plaintext`, `vertical`) | 6종 출력 형식을 결정론적으로 직렬화합니다. `epe`는 `serde_json`을 내부 격리해 RFC 8259 표준 이스케이프와 원본 동일 키 순서를 보장하고, `matxin`은 외부 XML 크레이트 없이 순수 안전 Rust로 `<`, `>`, `&`, `"` 4종 엔티티 치환과 비어 있지 않은 문서의 `<corpus>` 닫힘을 보장합니다(`DQ-21`, `DQ-24`). |
 | `pipeline` | `core-1` 완료 | `Pipeline`, `AnnotationTasks`, `AnnotatorOptions`, `Tokenizer`, `Annotator`, `ModelBackend`, `NoopModelBackend` | `Send + Sync` 기반의 단방향 파이프라인(`InputFormat -> Tokenizer -> Annotator(AnnotationTasks) -> OutputFormat`)을 오케스트레이션합니다. `Pipeline::new`에서 입출력 포맷·옵션과 백엔드 지원 여부(`supports_tokenizer`, `supports_tasks`)를 조기 검증하며, `process`는 문서 또는 `immediate` 블록 단위 배치로 `annotate_batch`를 정확히 1회 호출합니다(`DQ-5`, `DQ-22`, `DQ-24`, `term:model-backend`). |
-| `dataset` | `core-2` 예정 | `Dataset` 및 코퍼스 적재·분할 유틸리티 (예정) | `udpipe2` 데이터셋 적재와 배치 생성 계약을 2차 페이즈(`core-2`)에서 추가할 예정입니다. |
-| `evaluator` | `core-2` 예정 | `Evaluator` 및 CoNLL-18 UD 평가 지표 (예정) | 결정론적 `UPOS`, `XPOS`, `UFeats`, `Lemmas`, `UAS`, `LAS`, `CLAS`, `MLAS`, `BLEX` 평가기를 2차 페이즈(`core-2`)에서 추가할 예정입니다. |
+| `lemma` | `core-2` 완료 | `generate_lemma_rule`, `apply_lemma_rule` | `udpipe2_dataset.py`와 호환되는 편집 스크립트 기반 표제어 규칙 생성 및 복원 엔진을 순수 안전 Rust로 구현합니다. Rust 표준 Unicode Full Case Mapping과 스칼라 인덱싱, 원본 동률 해소 조건을 보존하며, 손상되거나 범위를 초과하는 편집 스크립트는 `UdpipeError::Format`으로 명시 거부합니다(`DQ-25`, `term:lemma-rule`). |
+| `dataset` | `core-2` 완료 | `PAD_ID`, `UNK_ID`, `ROOT_ID`, `Vocabulary`, `FactorKind`, `FactorMapping`, `DatasetOptions`, `DatasetMappings`, `EncodedSentence`, `DatasetBatch`, `Dataset` | `udpipe2_dataset.py`의 9종 팩터와 특수 토큰 ID를 단일 정본 `Sentence` 및 CoNLL-U 파서에 연결합니다. `DatasetMappings`는 `pickle` 없이 버전 명시 JSON(`udpipe-dataset-mappings` v1)으로 왕복 직렬화하며, `Dataset::batches`는 `seed == None`일 때 추론용 길이 정렬 버킷을, `seed == Some(seed)`일 때 외부 크레이트 없는 SplitMix64 결정론적 셔플 배치를 생성합니다(`DQ-26`, `DQ-14`). |
+| `evaluator` | `core-2` 완료 | `EvaluationOptions`, `MetricScore`, `EvaluationReport`, `Evaluator`, `METRIC_NAMES` | `udpipe2_eval.py`와 호환되는 공식 Universal Dependencies 13종 지표(`Tokens`, `Sentences`, `Words`, `UPOS`, `XPOS`, `UFeats`, `AllTags`, `Lemmas`, `UAS`, `LAS`, `CLAS`, `MLAS`, `BLEX`)와 `-v`/`-c` 표 포매터(`format_table`, `format_counts_table`)를 구현합니다. Unicode `Zs` 공백 제거, 다중어 LCS 정렬, 21종 보편 자질, 29종 내용어·7종 기능어 관계 필터링을 적용하며, 원문 불일치·순환 트리·다중 루트 위반을 `UdpipeError::Format`으로 거부합니다(`DQ-27`, `DQ-28`). |
 
 ---
 

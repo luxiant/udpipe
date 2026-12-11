@@ -9,13 +9,17 @@
 // DD:DQ-9 — Re-export unified UdpipeError and UdpipeResult<T> at crate root.
 // DD:DQ-18 — Re-export binary, lzma, and container infrastructure at top-level facade.
 // DD:DQ-23 — Re-export udpipe-core sentence, format, and pipeline types at top-level facade.
+// DD:DQ-28 — Re-export core-2 lemma, dataset, and evaluator APIs at top-level facade.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
 pub use udpipe_core::{
-    AnnotationTasks, Annotator, AnnotatorOptions, EmptyNode, InputFormat, ModelBackend,
-    MultiwordToken, NoopModelBackend, OutputFormat, Pipeline, Sentence, TokenMisc, Tokenizer, Word,
-    new_input_format, new_output_format,
+    AnnotationTasks, Annotator, AnnotatorOptions, Dataset, DatasetBatch, DatasetMappings,
+    DatasetOptions, EmptyNode, EncodedSentence, EvaluationOptions, EvaluationReport, Evaluator,
+    FactorKind, FactorMapping, InputFormat, MetricScore, ModelBackend, MultiwordToken,
+    NoopModelBackend, OutputFormat, PAD_ID, Pipeline, ROOT_ID, Sentence, TokenMisc, Tokenizer,
+    UNK_ID, Vocabulary, Word, apply_lemma_rule, generate_lemma_rule, new_input_format,
+    new_output_format,
 };
 pub use udpipe_infra::{
     BinaryDecoder, BinaryEncoder, BinaryLimits, LzmaLimits, NamedValues, UdpipeContainer,
