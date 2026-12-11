@@ -5,6 +5,7 @@
 //! matching `udpipe2_eval.py`.
 
 // DD:DQ-27 — Implement official Universal Dependencies 13-metric evaluator and table formatters.
+// DD:DQ-29 — Match udpipe2_eval.py 13 metrics, EvaluationOptions, Zs/DEPREL/FEATS/LCS rules, and EOF-tolerant strict validation.
 // DD:DQ-14 — Mark public evaluator structs #[non_exhaustive] for forward compatibility.
 // DD:F-1 — Reject character mismatches, cyclic trees, and malformed CoNLL-U inputs with UdpipeError::Format.
 

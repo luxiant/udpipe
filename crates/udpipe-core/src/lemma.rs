@@ -5,6 +5,7 @@
 //! morphological dictionaries.
 
 // DD:DQ-25 — Implement UDPipe 2 edit-script lemma rule generation and application.
+// DD:DQ-29 — Use Unicode Full Case Mapping, original edit/LCStr tie-breaking, and Python-slice casing offset clamping.
 // DD:term:lemma-rule — Encode casing and prefix/suffix or absolute lemma rules compatibly with udpipe2_dataset.py.
 // DD:F-1 — Reject malformed lemma rules explicitly with UdpipeError::Format and avoid silent fallbacks.
 

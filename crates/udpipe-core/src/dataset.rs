@@ -4,6 +4,7 @@
 //! isolating versioned JSON mapping serialization without Python `pickle` dependencies.
 
 // DD:DQ-26 — Implement deterministic Vocabulary, 9-factor DatasetMappings, Dataset, and length-bucket batching.
+// DD:DQ-29 — Adopt 9-factor FactorKind, PAD/UNK/ROOT constants, 5-field DatasetOptions, and versioned DatasetMappings JSON schema.
 // DD:DQ-14 — Enforce #[non_exhaustive], versioned mapping format, and internal serde isolation.
 // DD:F-1 — Guarantee deterministic lookup, reproducible PRNG shuffling, and explicit error propagation.
 
