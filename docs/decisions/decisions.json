@@ -720,5 +720,63 @@
       "udpipe",
       "xtask"
     ]
+  },
+  {
+    "id": "DQ-62",
+    "title": "candle-core 기반 UDPipe 2 다중 태스크 학습 그래프 및 Udpipe2Weights 양방향 정본 연동 계약",
+    "phase": "training-2",
+    "status": "확정",
+    "summary": "crates/udpipe-train/src/udpipe2_graph.rs에 candle-core 저수준 텐서 연산만으로 crates/udpipe-neural/src/network.rs의 정본 수식을 1:1 재현하는 UDPipe 2 다중 태스크 학습 그래프를 구현한다. 단어 임베딩(we_dim), 배치 내 고유 문자 시퀀스 중복 제거 및 복원을 포함한 CLE 양방향 GRU(cle_dim, TF 1.x (r, u) 순서 및 reset_after = false), 조건부 WE+CLE 결합(we_dim > 0 && cle_dim > 0 && 2 * cle_dim == we_dim이면 합산, 그 외 연결), 다중 변종(variants > 1), 컨텍스트 임베딩 결합, 공유 BiRNN(rnn_layers, LSTM (i, j, f, o) 및 forget_bias = 1.0 또는 GRU (r, u) 및 reset_after = false, BiRnnMerge::Sum, i >= 1 층간 잔차, sequence_length 초과 패딩 0 마스킹), 태거 헤드(rnn_layers_tagger, 각 태그별 tag_layers 잔차 tanh 밀집층, LEMMAS의 cle_inputs[:, 1:] 추가 연결), 파서 헤드(rnn_layers == 0 특수 128차원 태그 임베딩 3종 경로, rnn_layers_parser, 덧셈 편향 Arc Biaffine, 골드 heads 기반 Deprel Biaffine 및 parser_layers == 0의 l = 0 비잔차 1층 유지)를 모두 포괄한다. Udpipe2Weights로부터 그래프를 복원하는 from_weights와 학습된 candle_core::Var를 Udpipe2Weights 정본 레이아웃으로 내보내는 export_weights를 제공하며, 동일 가중치에 대해 candle-core 평가 모드 전 헤드 로짓과 udpipe_neural::Udpipe2Network 순수 Rust 추론 로짓의 최대 절대 오차가 1e-5 미만임을 다중 아키텍처 조합 단위 테스트로 고정한다.",
+    "rationale": "학습 백엔드(candle-core)와 추론 백엔드(udpipe-neural) 사이의 텐서 배치, RNN 게이트 순서 및 Biaffine 수식 드리프트를 구조적으로 차단하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train"
+    ]
+  },
+  {
+    "id": "DQ-63",
+    "title": "UDPipe 2 다중 태스크 손실 함수, 2계층 드롭아웃 및 결정론적 초기화 규약",
+    "phase": "training-2",
+    "status": "확정",
+    "summary": "crates/udpipe-train/src/udpipe2_graph.rs에 udpipe2.py 학습부의 다중 태스크 손실 함수, 2계층 드롭아웃, 그리고 TrainRng 고정 시드 기반 결정론적 가중치 초기화를 구현한다. 손실 함수는 패딩 마스크(sequence_mask(sentence_lens))가 적용된 가중치 평균 교차 엔트로피와 선택적 label_smoothing(기본 0.03, 0.0 <= eps < 1.0 검증)을 활성 tags 각 헤드와 parse != 0일 때의 heads 및 골드 heads 기반 deprels에 대해 합산하며, 정확한 정규화 분모와 미지정(head == None) 토큰 마스킹 규칙은 STOP-0에서 udpipe2.py를 줄 단위로 실측하여 확정한다. 드롭아웃은 네트워크 내부 inverted dropout(dropout, 기본 0.5)과 입력 마스킹 드롭아웃(word_dropout 기본 0.2 — 단어 ID UNK_ID 치환 및 컨텍스트 임베딩 독립 영벡터 마스킹, char_dropout 기본 0.0 — 문자 ID UNK_ID 치환)의 2계층으로 구성하며, 학습 시작 시 udpipe2.py의 TF 1.x 기본 초기화 규칙을 STOP-0에서 실측하여 TrainRng으로 결정론적으로 초기화한다.",
+    "rationale": "원본 UDPipe 2의 정규화와 다중 태스크 목적 함수를 충실히 재현하면서 고정 시드 CPU 학습의 재현성을 보장하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train"
+    ]
+  },
+  {
+    "id": "DQ-64",
+    "title": "통합 UDPipe 2 학습 루프, WEmbeddingProvider 1회 수집·캐싱 및 Evaluator 연동 조기 종료 계약",
+    "phase": "training-2",
+    "status": "확정",
+    "summary": "crates/udpipe-train/src/udpipe2_trainer.rs에 Udpipe2Trainer, Udpipe2TrainerConfig(#[non_exhaustive]), Udpipe2TrainOutput(#[non_exhaustive]), DevMetric(#[non_exhaustive]: Auto, LasMlasBlexMean, AllTags, Las, Upos)을 구현한다. Udpipe2TrainerConfig는 Udpipe2Manifest 아키텍처 설정과 원본 실측 학습 기본값(batch_size = 32, epochs_schedule = \"40:1e-3,20:1e-4\", min_epoch_batches = 300 [재정의 허용], beta_2 = 0.99, clip_gradient = 2.0, dropout = 0.5, word_dropout = 0.2, char_dropout = 0.0, label_smoothing = 0.03, max_sentence_len = 120, min_form_frequency = 2, seed = 42, device = TrainDevice::Auto), early_stopping, dev_metric, consistent_feats_mode를 수용하며 잘못된 값이나 비유한 값은 학습 착수 전 UdpipeError::Config로 거부한다. WEmbeddingProvider(None, Precomputed, Http)는 학습 시작 시 학습 코퍼스와 개발 코퍼스에 대해 각 1회만 호출하여 문장 인덱스별로 메모리에 캐싱하고 모든 에포크의 셔플 배치에서 재사용한다. 최적화는 AdamOptimizer(LazyAdam, GradClip::GlobalNorm)와 LrSchedule::parse_piecewise로 연결하며, dev_sentences가 주어지면 매 에포크 종료 시 udpipe_neural::Udpipe2Network 추론과 udpipe_core::Evaluator::evaluate_sentences를 수행해 EarlyStopper 및 최고 Udpipe2Weights 보존을 처리하고, dev_sentences가 None이면 전체 구간 스케줄을 완주한 마지막 가중치를 반환한다.",
+    "rationale": "단일 Rust 런타임에서 셔플 배치와 Precomputed 또는 Http 컨텍스트 임베딩을 중복 호출 없이 안전하게 결합하고 공식 UD 지표 기반 조기 종료를 지원하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-65",
+    "title": "이중 경로 consistent_feats 불리언 행렬 생성기 계약",
+    "phase": "training-2",
+    "status": "확정",
+    "summary": "crates/udpipe-train/src/consistent_feats.rs에 ConsistentFeatsMode(#[non_exhaustive]: None, FromCorpus, FromValrulesJson { json, language }), consistent_feats_from_valrules_json, consistent_feats_from_sentences를 순수 안전 Rust로 구현한다. consistent_feats_from_valrules_json은 scripts/gen_consistent_feats_tables.py 알고리즘에 따라 UD valrules/feats.json의 [\"features\"][language]를 파싱하여 [num_upos, num_feats] 행 우선 불리언 벡터를 생성하며, 특수 토큰 4종(\"<pad>\", \"<unk>\", \"<root>\", \"_\")은 전 UPOS 허용(true)으로 유지하고 손상된 JSON, 누락된 언어 키, UPOS·FEATS 어휘 부재는 UdpipeError::Format 또는 UdpipeError::Config로 거부한다. consistent_feats_from_sentences는 외부 규칙 파일 없이 학습 코퍼스의 (UPOS, FEATS) 공출현으로 일관성 행렬을 생성하되 특수 토큰 4종은 전 UPOS 허용으로 유지한다.",
+    "rationale": "공식 UD 검증 규칙 파일 기반 생성과 외부 파일 없는 코퍼스 자족 생성을 모두 지원하여 학습 직후 Udpipe2Bundle v1에 유효한 consistent_feats 표를 탑재할 수 있도록 하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-66",
+    "title": "training-2 신규 외부 의존성 0건 유지, 선행 크레이트 무변경 및 udpipe::train 2차 파사드 완성 계약",
+    "phase": "training-2",
+    "status": "확정",
+    "summary": "training-2에서는 루트 [workspace.dependencies]에 신규 외부 크레이트를 추가하지 않으며(필요 시 기존 승인 크레이트 serde_json.workspace = true만 crates/udpipe-train/Cargo.toml에 내부 격리 연결), 선행 4개 라이브러리 크레이트(crates/udpipe-infra, crates/udpipe-core, crates/udpipe-tokenizer, crates/udpipe-neural)는 0바이트 무변경 유지를 원칙으로 한다. 최상위 udpipe 크레이트의 #[cfg(feature = \"train\")] pub mod train 경로에 Udpipe2Trainer, Udpipe2TrainerConfig, Udpipe2TrainOutput, DevMetric, ConsistentFeatsMode, consistent_feats_from_valrules_json, consistent_feats_from_sentences를 재노출하고, tests/train_facade.rs에 소규모 트리뱅크 대상 UDPipe 2 다중 태스크 학습, Udpipe2Network 로짓 패리티(< 1e-5), Udpipe2Bundle v1 직렬화 및 Model::from_bytes 재적재, Pipeline::process, Evaluator 수렴 및 동일 시드 결정론 통합 테스트를 추가한다. 8단계 cargo xtask ci와 릴리스 테스트 2종 통과, GEMINI.md 및 docs/architecture.md 갱신을 training-2 완료 기준으로 삼는다.",
+    "rationale": "하위 4계층의 동결된 공개 API와 기본 추론 빌드의 candle-core 무의존성을 유지하면서 training-2의 전체 UDPipe 2 학습 파이프라인을 외부 크레이트 시점에서 검증하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe"
+    ]
   }
 ]

@@ -8,14 +8,22 @@
 // DD:DQ-58 — Verify GruTokenizerTrainer convergence and determinism through the top-level facade.
 // DD:DQ-59 — Verify MultiwordSplitterTrainer and .udpipe v3 Section 1 packaging end-to-end.
 // DD:DQ-60 — Verify top-level udpipe::train facade with required-features = ["train"].
+// DD:DQ-64 — Verify Udpipe2Trainer end-to-end training, bundle serialization, and determinism.
+// DD:DQ-65 — Verify ConsistentFeatsMode and valrules/corpus generators through udpipe::train.
+// DD:DQ-66 — Verify full train -> Udpipe2Bundle -> Model::from_bytes -> Pipeline -> Evaluator flow.
 
+use udpipe::infra::json::Udpipe2Manifest;
 use udpipe::train::{
-    AdamConfig, EarlyStoppingConfig, EpochReport, GradClip, GruTokenizerTrainer,
-    GruTokenizerTrainerConfig, LrSchedule, MultiwordSplitterTrainer,
+    AdamConfig, ConsistentFeatsMode, DevMetric, EarlyStoppingConfig, EpochReport, GradClip,
+    GruTokenizerTrainer, GruTokenizerTrainerConfig, LrSchedule, MultiwordSplitterTrainer,
     MultiwordSplitterTrainerConfig, TokenizerPackInput, TrainDevice, TrainObserver, TrainRng,
-    pack_tokenizer_udpipe_bytes,
+    Udpipe2Trainer, Udpipe2TrainerConfig, consistent_feats_from_sentences,
+    consistent_feats_from_valrules_json, pack_tokenizer_udpipe_bytes,
 };
-use udpipe::{Model, MultiwordToken, Pipeline, Sentence, TokenMisc, UdpipeError};
+use udpipe::{
+    Evaluator, GenericTokenizer, Model, MultiwordToken, NoneProvider, Pipeline, Sentence,
+    TokenMisc, UdpipeError, new_input_format,
+};
 
 struct RecordingObserver {
     epochs: Vec<EpochReport>,
@@ -139,4 +147,149 @@ fn facade_exposes_isolated_common_training_types_and_rejects_uncompiled_gpu() {
 
     let es = EarlyStoppingConfig::new(10).with_min_delta(1e-4);
     es.validate().unwrap();
+}
+
+#[test]
+fn facade_trains_udpipe2_bundles_reloads_model_runs_pipeline_and_evaluates() {
+    let conllu_gold = "\
+# sent_id = 1
+# text = The dogs ran.
+1\tThe\tthe\tDET\tDT\tDefinite=Def\t2\tdet\t_\t_
+2\tdogs\tdog\tNOUN\tNNS\tNumber=Plur\t3\tnsubj\t_\t_
+3\tran\trun\tVERB\tVBD\tTense=Past\t0\troot\t_\tSpaceAfter=No
+4\t.\t.\tPUNCT\t.\t_\t3\tpunct\t_\t_
+
+# sent_id = 2
+# text = The cats sleep.
+1\tThe\tthe\tDET\tDT\tDefinite=Def\t2\tdet\t_\t_
+2\tcats\tcat\tNOUN\tNNS\tNumber=Plur\t3\tnsubj\t_\t_
+3\tsleep\tsleep\tVERB\tVBP\tTense=Pres\t0\troot\t_\tSpaceAfter=No
+4\t.\t.\tPUNCT\t.\t_\t3\tpunct\t_\t_
+
+# sent_id = 3
+# text = The dogs sleep.
+1\tThe\tthe\tDET\tDT\tDefinite=Def\t2\tdet\t_\t_
+2\tdogs\tdog\tNOUN\tNNS\tNumber=Plur\t3\tnsubj\t_\t_
+3\tsleep\tsleep\tVERB\tVBP\tTense=Pres\t0\troot\t_\tSpaceAfter=No
+4\t.\t.\tPUNCT\t.\t_\t3\tpunct\t_\t_
+
+# sent_id = 4
+# text = The cats ran.
+1\tThe\tthe\tDET\tDT\tDefinite=Def\t2\tdet\t_\t_
+2\tcats\tcat\tNOUN\tNNS\tNumber=Plur\t3\tnsubj\t_\t_
+3\tran\trun\tVERB\tVBD\tTense=Past\t0\troot\t_\tSpaceAfter=No
+4\t.\t.\tPUNCT\t.\t_\t3\tpunct\t_\t_
+";
+
+    let mut reader = new_input_format("conllu").unwrap();
+    let train_sents = reader.read_sentences(conllu_gold).unwrap();
+    let dev_sents = train_sents[..2].to_vec();
+
+    let mut manifest = Udpipe2Manifest::new("facade-udpipe2");
+    manifest.we_dim = 16;
+    manifest.cle_dim = 8;
+    manifest.variant_dim = 0;
+    manifest.rnn_cell = "LSTM".to_string();
+    manifest.rnn_cell_dim = 16;
+    manifest.rnn_layers = 1;
+    manifest.rnn_layers_tagger = 0;
+    manifest.rnn_layers_parser = 1;
+    manifest.tag_layers = 1;
+    manifest.parser_layers = 1;
+    manifest.parser_deprel_dim = 8;
+    manifest.tags = "UPOS,XPOS,FEATS,LEMMAS".to_string();
+    manifest.parse = true;
+    manifest.single_root = true;
+
+    let mut cfg = Udpipe2TrainerConfig::from_manifest(manifest);
+    cfg.batch_size = 2;
+    cfg.epochs_schedule = "14:2e-2,6:5e-3".to_string();
+    cfg.min_epoch_batches = 4;
+    cfg.dropout = 0.0;
+    cfg.word_dropout = 0.0;
+    cfg.char_dropout = 0.0;
+    cfg.label_smoothing = 0.03;
+    cfg.min_form_frequency = 1;
+    cfg.seed = 42;
+    cfg.device = TrainDevice::Cpu;
+    cfg.early_stopping = EarlyStoppingConfig::new(25);
+    cfg.dev_metric = DevMetric::Auto;
+    cfg.consistent_feats = ConsistentFeatsMode::FromCorpus;
+
+    let trainer = Udpipe2Trainer::new(cfg).unwrap();
+    let mut observer = RecordingObserver { epochs: Vec::new() };
+    let out_a = trainer
+        .train(
+            &train_sents,
+            Some(&dev_sents),
+            &NoneProvider::new(),
+            Some(&mut observer),
+        )
+        .unwrap();
+    assert_eq!(observer.epochs.len(), out_a.history.len());
+    assert!(out_a.best_dev_score.unwrap() > 0.85);
+
+    // Verify public consistent_feats helper functions through the top-level facade.
+    let corpus_cf = consistent_feats_from_sentences(&out_a.mappings, &train_sents).unwrap();
+    assert_eq!(Some(corpus_cf), out_a.consistent_feats);
+    let valrules_json = r#"{
+        "features": {
+            "en": {
+                "Definite": { "byupos": { "DET": { "Def": 5 } } },
+                "Number": { "byupos": { "NOUN": { "Plur": 5 } } },
+                "Tense": { "byupos": { "VERB": { "Past": 5, "Pres": 5 } } }
+            }
+        }
+    }"#;
+    let valrules_cf =
+        consistent_feats_from_valrules_json(&out_a.mappings, valrules_json, "en").unwrap();
+    assert_eq!(
+        valrules_cf.len(),
+        out_a.consistent_feats.as_ref().unwrap().len()
+    );
+
+    // Pack GenericTokenizer into Section 1 .udpipe bytes and embed into UDPipe Native Bundle v1.
+    let packed_tok = pack_tokenizer_udpipe_bytes(
+        &TokenizerPackInput::from_generic(&GenericTokenizer::new()),
+        None,
+    )
+    .unwrap();
+    let bundle_bytes_a = out_a
+        .to_bundle(Some(packed_tok.clone()))
+        .unwrap()
+        .to_bytes()
+        .unwrap();
+
+    // Verify identical seed produces bit-identical bundle bytes.
+    let out_b = trainer
+        .train_without_observer(&train_sents, Some(&dev_sents), &NoneProvider::new())
+        .unwrap();
+    let bundle_bytes_b = out_b
+        .to_bundle(Some(packed_tok))
+        .unwrap()
+        .to_bytes()
+        .unwrap();
+    assert_eq!(bundle_bytes_a, bundle_bytes_b);
+
+    // Reload through default inference Model::from_bytes -> Pipeline -> Evaluator.
+    let model = Model::from_bytes(&bundle_bytes_a).unwrap();
+    assert!(model.is_udpipe2());
+    assert!(model.has_tokenizer());
+
+    let pipe = Pipeline::new(
+        &model,
+        "tokenizer",
+        Pipeline::DEFAULT,
+        Pipeline::DEFAULT,
+        "conllu",
+    )
+    .unwrap();
+    let raw_text = "The dogs ran. The cats sleep. The dogs sleep. The cats ran.";
+    let predicted_conllu = pipe.process(raw_text).unwrap();
+    let report = Evaluator::evaluate_conllu(conllu_gold, &predicted_conllu).unwrap();
+    assert!(
+        report.upos.f1 > 0.90 && report.las.f1 > 0.85 && report.lemmas.f1 > 0.90,
+        "unexpectedly low E2E scores:\n{}",
+        report.format_table()
+    );
 }
