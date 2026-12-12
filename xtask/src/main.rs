@@ -1,6 +1,7 @@
 // DD:DQ-1 — Enforce deny(unsafe_code) across workspace crates including xtask.
 // DD:DQ-2 — Implement pure-Rust decision ledger verifier and multi-stage cargo xtask ci.
 // DD:DQ-60 — Extend cargo xtask ci to verify both default inference and udpipe/train builds plus default tree isolation.
+// DD:DQ-61 — Enforce 8-stage dual-feature CI and cargo tree -p udpipe --edges normal isolation check.
 #![deny(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};

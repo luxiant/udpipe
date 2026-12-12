@@ -177,6 +177,7 @@ impl MultiwordSplitterTrainer {
                     continue;
                 };
                 let common_len = common_utf8_prefix_len(key, word0);
+                // DD:DQ-61 — Restrict Stage 3 suffix_rules extraction to UTF-8 char boundaries on true common proper prefixes.
                 for (byte_idx, _) in key.char_indices() {
                     if byte_idx == 0 {
                         continue;

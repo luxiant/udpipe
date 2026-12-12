@@ -121,6 +121,7 @@ pub(crate) fn map_candle_err(context: &str, err: candle_core::Error) -> UdpipeEr
 }
 
 /// Computes an overflow-free differentiable sigmoid `0.5 * (1 + tanh(0.5 * x))` using `candle-core` alone.
+// DD:DQ-61 — Implement candle-core-only exact autograd sigmoid and max-subtracted log_softmax without candle-nn.
 pub(crate) fn tensor_sigmoid(x: &Tensor) -> UdpipeResult<Tensor> {
     let half = x
         .affine(0.5, 0.0)

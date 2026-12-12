@@ -707,5 +707,18 @@
       "udpipe",
       "xtask"
     ]
+  },
+  {
+    "id": "DQ-61",
+    "title": "training-1 STOP-0 원본 실측 사후 판정 세칙(candle-core 0.11 단독 채택, 선행 크레이트 무변경·2단계 패리티, GruTokenizer·MultiwordSplitter 경계, xtask 8단계 이원 CI)",
+    "phase": "training-1",
+    "status": "확정",
+    "summary": "STOP-0 읽기 전용 실측 결과를 바탕으로 training-1의 다섯 가지 세부 계약을 확정한다. 첫째, 루트 [workspace.dependencies]에 candle-core = { version = \"0.11\", default-features = false }(실측 해결 버전 0.11.1) 단일 외부 크레이트만 신규 승인하고 candle-nn을 배제하며, sigmoid(0.5 * tanh(0.5 * x) + 0.5)와 최대값 차감 log_softmax의 candle-core 단독 exact autograd 헬퍼, 그리고 TrainDevice::Auto(CUDA -> Metal -> CPU) 및 미활성·부재 GPU 명시 요청 시 UdpipeError::Config 거부 규약을 확정한다. 둘째, 선행 4개 라이브러리 크레이트(udpipe-infra, udpipe-core, udpipe-tokenizer, udpipe-neural)는 0바이트 무변경을 유지하며, GruTokenizer 패리티 검증은 udpipe-train 내부에서 추출된 GruTokenizerParams 기반 순수 f32 로짓 대 candle-core 평가 모드 로짓(< 1e-5) 비교와 GruTokenizer::from_params 종단간 토큰·문장 분리 일치의 2단계로 수행한다. 셋째, GruTokenizerTrainer는 원본 실측 기본값(dimension=24, segment_size=50 [최소 10], epochs=100, batch_size=50, instances_per_epoch=10_000 [재정의 허용·0 거부], learning_rate=0.005, learning_rate_final=0.0, dropout=0.1, initialization_range=0.5, tokenize_url=true, allow_spaces: Option<bool>, early_stopping=true [patience 30], seed=42)과 epochs == 1 지수 감쇠 0 나눗셈 방어, 빈도 하한 없는 전체 문자 어휘 수집 및 카테고리별 최빈 문자(동률 시 최소 스칼라) unknown_chars 선별, 그리고 candle-core 정확한 자동미분과 추론 미사용 고정 편향 gru.H*.b(0, 1, 1)·projection_bwd.b([1, 0, 0]) 보존 규약을 채택한다. 넷째, MultiwordSplitterTrainer는 결정론적 BTreeMap 4단계 알고리즘을 따르되 원본 C++의 바이트 일치 누락·빈 접미사·중간 UTF-8 절단 결함을 방어해 3단계 suffix_rules 추출을 UTF-8 문자 경계와 실제 공통 진접두사 일치(key[..p] == words[0][..p], 0 < p < key.len()) 조건으로 제한하고, version == 1 빈 suffix_rules 및 비유효 버전 거부를 적용한다. 다섯째, xtask/src/main.rs의 cargo xtask ci를 fmt, 기본 및 --features udpipe/train 양쪽의 clippy·test·doc, check-ledger 및 cargo tree -p udpipe --edges normal 기반 기본 의존성 트리 무의존(udpipe-train·candle-core 0건) 기계 검증의 8단계 체계로 확장한다.",
+    "rationale": "원본 UDPipe 1 학습기·컨테이너 규약과 candle-core 0.11.1 실측 경계를 정확히 반영하면서 불변식 F-1(결정론·UTF-8 안전·오류 거부)과 F-2·DQ-14(외부 타입 격리·하위 4계층 안정성·기본 추론 빌드 무의존)를 동시에 충족하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe",
+      "xtask"
+    ]
   }
 ]

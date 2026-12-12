@@ -7,6 +7,7 @@
 
 // DD:DQ-14 — Mark GruTokenizerTrainerConfig and GruTokenizerTrainOutput #[non_exhaustive].
 // DD:DQ-58 — Implement GruTokenizerTrainer with original data dynamics, candle-core BPTT, and GruTokenizerParams export.
+// DD:DQ-61 — Enforce measured UDPipe 1 defaults, full vocab, deterministic unknown_chars, fixed unused biases, and two-stage pure-f32 parity.
 // DD:F-1 — Reject invalid hyperparameters, unknown options, and undersized corpora deterministically.
 // DD:F-2 — Keep candle_core tensors and variables strictly internal to the trainer.
 

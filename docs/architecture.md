@@ -54,8 +54,8 @@ flowchart TD
 | `crates/udpipe-core` | `udpipe-core` | 2계층 핵심 도메인·입출력·파이프라인·데이터셋·평가 크레이트입니다. `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않고 7개 모듈로 완결됩니다(`DQ-20`~`DQ-29`, `DQ-41`·`DQ-45` 릴리스 빌드 수정). |
 | `crates/udpipe-tokenizer` | `udpipe-tokenizer` | 3계층 토큰화·문장 분리·다중어 분리·`.udpipe` 토크나이저 백엔드·디토크나이저 크레이트입니다. `udpipe-core`와 `udpipe-infra`만 참조하며 외부 크레이트 직접 의존 0건을 유지한 채 9개 공개 모듈과 내부 공유 `url_detector`로 완결됩니다(`DQ-30`~`DQ-39`). |
 | `crates/udpipe-neural` | `udpipe-neural` | 4계층 순수 안전 Rust `f32` 신경망 추론 코어·MST 디코더·컨텍스트 임베딩 공급자·사후 형태소 중의성 해소·UDPipe 2 추론 엔진·네이티브 번들 v1·통합 `Model`/`Udpipe2Model` 크레이트입니다. 워크스페이스 내부 크레이트(`udpipe-tokenizer`, `udpipe-core`, `udpipe-infra`)와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트 0건으로 9개 공개 모듈(`tensor`, `ops`, `rnn`, `mst`, `wembedding`, `morpho`, `network`, `bundle`, `model`)을 완결했습니다(`DQ-40`~`DQ-55`, `O-3` 소비 닫힘, `neural` 아크 공식 종결). |
-| `crates/udpipe-train` | `udpipe-train` | 5계층 학습 크레이트입니다. 루트 `[workspace.dependencies]`에 신규 승인된 `candle-core = { version = "0.11", default-features = false }` 단일 외부 크레이트를 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리하고(`F-2`, `DQ-56`), `cuda`·`metal` 패스스루 feature를 제공합니다. `training-1`에서 8개 공개 모듈(`device`, `rng`, `optim`, `schedule`, `metrics`, `tokenizer_gru`, `multiword`, `udpipe_pack`)을 구현했습니다(`DQ-56`~`DQ-60`). |
-| `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`), 기본 `udpipe` 의존성 트리 격리 검증(`cargo tree -p udpipe --edges normal`), 그리고 기본/`udpipe/train` 이원 feature 8단계 통합 CI(`cargo xtask ci`)를 집행합니다(`DQ-2`, `DQ-60`). |
+| `crates/udpipe-train` | `udpipe-train` | 5계층 학습 크레이트입니다. 루트 `[workspace.dependencies]`에 신규 승인된 `candle-core = { version = "0.11", default-features = false }` 단일 외부 크레이트를 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리하고(`F-2`, `DQ-56`), `cuda`·`metal` 패스스루 feature를 제공합니다. `training-1`(공식 종결)에서 8개 공개 모듈(`device`, `rng`, `optim`, `schedule`, `metrics`, `tokenizer_gru`, `multiword`, `udpipe_pack`)을 구현했습니다(`DQ-56`~`DQ-61`). |
+| `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`), 기본 `udpipe` 의존성 트리 격리 검증(`cargo tree -p udpipe --edges normal`), 그리고 기본/`udpipe/train` 이원 feature 8단계 통합 CI(`cargo xtask ci`)를 집행합니다(`DQ-2`, `DQ-60`, `DQ-61`). |
 
 ---
 
@@ -152,19 +152,19 @@ flowchart TD
 
 ---
 
-## 8. `udpipe-train` 모듈 아키텍처 (`training-1` 구현 완료 · `training-2`·`3` 예정)
+## 8. `udpipe-train` 모듈 아키텍처 (`training-1` 공식 종결 · `training-2`·`3` 예정)
 
-`crates/udpipe-train`은 5계층 학습 크레이트(`udpipe [features = ["train"]] -> udpipe-train -> udpipe-neural -> udpipe-tokenizer -> udpipe-core -> udpipe-infra`)입니다. 루트 `[workspace.dependencies]`의 기존 5종 외부 크레이트 외에 자동미분용 단일 외부 크레이트 **`candle-core = { version = "0.11", default-features = false }`**(실측 해결 버전 `0.11.1`, `candle-nn` 미도입)만 신규 승인하여 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리합니다(`F-2`, `DQ-56`). 로컬 `../udpipe-original/burn/` 및 `cubecl/`은 Cargo 의존성으로 편입하지 않고 설계·알고리즘 참고 저장소로만 활용했습니다(`DQ-57`).
+`crates/udpipe-train`은 5계층 학습 크레이트(`udpipe [features = ["train"]] -> udpipe-train -> udpipe-neural -> udpipe-tokenizer -> udpipe-core -> udpipe-infra`)입니다. 루트 `[workspace.dependencies]`의 기존 5종 외부 크레이트 외에 자동미분용 단일 외부 크레이트 **`candle-core = { version = "0.11", default-features = false }`**(실측 해결 버전 `0.11.1`, `candle-nn` 미도입)만 신규 승인하여 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리합니다(`F-2`, `DQ-56`, `DQ-61`). 로컬 `../udpipe-original/burn/` 및 `cubecl/`은 Cargo 의존성으로 편입하지 않고 설계·알고리즘 참고 저장소로만 활용했습니다(`DQ-57`).
 
 | 모듈 | 상태 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
 |---|---|---|---|
-| `device` | `training-1` 완료 | `TrainDevice` (`#[non_exhaustive]`: `Cpu`, `Cuda(usize)`, `Metal(usize)`, `Auto`) | `Auto`는 CUDA -> Metal -> CPU 순으로 탐색하고, 명시적 `Cuda(id)`·`Metal(id)` 요청이 feature 미활성 또는 장치 부재로 실패하면 무음 폴백 없이 `UdpipeError::Config`로 거부합니다. 내부에 `candle_core::Error -> UdpipeError::Tensor` 변환과 `candle-core` 단독 exact autograd `sigmoid`·`log_softmax`를 격리합니다(`DQ-56`, `DQ-57`). |
+| `device` | `training-1` 완료 | `TrainDevice` (`#[non_exhaustive]`: `Cpu`, `Cuda(usize)`, `Metal(usize)`, `Auto`) | `Auto`는 CUDA -> Metal -> CPU 순으로 탐색하고, 명시적 `Cuda(id)`·`Metal(id)` 요청이 feature 미활성 또는 장치 부재로 실패하면 무음 폴백 없이 `UdpipeError::Config`로 거부합니다. 내부에 `candle_core::Error -> UdpipeError::Tensor` 변환과 `candle-core` 단독 exact autograd `sigmoid`·`log_softmax`를 격리합니다(`DQ-56`, `DQ-57`, `DQ-61`). |
 | `rng` | `training-1` 완료 | `DEFAULT_SEED`, `TrainRng` | 외부 난수 크레이트 없는 순수 안전 Rust SplitMix64 PRNG와 결정론적 Fisher-Yates 셔플, 상수·균등·Glorot uniform/normal·inverted dropout 마스크 생성기를 제공합니다(`DQ-57`, `F-1`). |
 | `optim` | `training-1` 완료 | `AdamConfig`, `GradClip` (`#[non_exhaustive]`: `None`, `GlobalNorm(f32)`, `Value(f32)`) | `candle_core::Var` 및 `GradStore` 위에서 동작하는 통합 `Adam`/`AdamW`/`LazyAdam` 옵티마이저를 제공합니다. 기울기 비유한성 검사(`UdpipeError::Tensor` 거부), `burn` 참고 피크 정규화 오버플로 방지 글로벌 L2 노름 클리핑, 그리고 2D 임베딩 행 단위 LazyAdam 선택 갱신을 지원합니다(`DQ-57`). |
-| `schedule` | `training-1` 완료 | `LrSchedule` (`#[non_exhaustive]`: `Constant`, `StepDecay`, `PiecewiseConstant`, `LinearDecay`, `CosineDecay`, `ExponentialDecay`) | `f64` 정밀도 학습률 계산과 UDPipe 2 `--epochs` 구간 문법(`"40:1e-3,20:1e-4"`) 파서 `parse_piecewise`, 그리고 단일 에포크 0 나눗셈 방어를 제공합니다(`DQ-57`). |
+| `schedule` | `training-1` 완료 | `LrSchedule` (`#[non_exhaustive]`: `Constant`, `StepDecay`, `PiecewiseConstant`, `LinearDecay`, `CosineDecay`, `ExponentialDecay`) | `f64` 정밀도 학습률 계산과 UDPipe 2 `--epochs` 구간 문법(`"40:1e-3,20:1e-4"`) 파서 `parse_piecewise`, 그리고 단일 에포크 0 나눗셈 방어를 제공합니다(`DQ-57`, `DQ-61`). |
 | `metrics` | `training-1` 완료 | `EpochReport`, `EarlyStoppingConfig` (`#[non_exhaustive]`), `TrainObserver`, `NoopObserver` | 에포크별 손실·학습률·검증 점수 보고, `patience`·`min_delta` 기반 higher-is-better 조기 종료 추적기, 그리고 무오버헤드 관찰자 트레이트를 제공합니다(`DQ-57`). |
-| `tokenizer_gru` | `training-1` 완료 | `GruTokenizerTrainer`, `GruTokenizerTrainerConfig`, `GruTokenizerTrainOutput` | CoNLL-U 문장에서 원문·3클래스 레이블(`NO_SPLIT`/`END_OF_TOKEN`/`END_OF_SENTENCE`), 전체 문자 어휘·카테고리별 최빈 `unknown_chars`, 슬라이딩 윈도우를 구축하고 `candle-core` 양방향 GRU BPTT로 학습합니다. 학습 결과는 `GruTokenizerParams` 정본 레이아웃(미사용 `H*.b`·`projection_bwd.b` 고정 초기값 보존)으로 추출하며, 순수 `f32` 로짓 패리티(`< 1e-5`)·종단간 토큰화 일치·수렴·동일 시드 바이트 결정론을 검증합니다(`DQ-58`). |
-| `multiword` | `training-1` 완료 | `MultiwordSplitterTrainer`, `MultiwordSplitterTrainerConfig` | 원본 `multiword_splitter_trainer.cpp`의 4단계 추출·부정 가지치기를 결정론적 `BTreeMap`으로 구현하되, 3단계 `suffix_rules` 추출에서 실제 공통 UTF-8 접두사(`key[..p] == words[0][..p]`, 양쪽 문자 경계, `0 < p < key.len()`)로 한정해 원본 C++의 빈 접미사·중간 UTF-8 절단 결함을 방어하고 `MultiwordSplitter::new`로 생성합니다(`DQ-59`). |
+| `tokenizer_gru` | `training-1` 완료 | `GruTokenizerTrainer`, `GruTokenizerTrainerConfig`, `GruTokenizerTrainOutput` | CoNLL-U 문장에서 원문·3클래스 레이블(`NO_SPLIT`/`END_OF_TOKEN`/`END_OF_SENTENCE`), 전체 문자 어휘·카테고리별 최빈 `unknown_chars`, 슬라이딩 윈도우를 구축하고 `candle-core` 양방향 GRU BPTT로 학습합니다. 학습 결과는 `GruTokenizerParams` 정본 레이아웃(미사용 `H*.b`·`projection_bwd.b` 고정 초기값 보존)으로 추출하며, 순수 `f32` 로짓 패리티(`< 1e-5`)·종단간 토큰화 일치·수렴·동일 시드 바이트 결정론을 검증합니다(`DQ-58`, `DQ-61`). |
+| `multiword` | `training-1` 완료 | `MultiwordSplitterTrainer`, `MultiwordSplitterTrainerConfig` | 원본 `multiword_splitter_trainer.cpp`의 4단계 추출·부정 가지치기를 결정론적 `BTreeMap`으로 구현하되, 3단계 `suffix_rules` 추출에서 실제 공통 UTF-8 접두사(`key[..p] == words[0][..p]`, 양쪽 문자 경계, `0 < p < key.len()`)로 한정해 원본 C++의 빈 접미사·중간 UTF-8 절단 결함을 방어하고 `MultiwordSplitter::new`로 생성합니다(`DQ-59`, `DQ-61`). |
 | `udpipe_pack` | `training-1` 완료 | `TokenizerPackInput` (`#[non_exhaustive]`), `pack_tokenizer_udpipe_bytes`, `pack_tokenizer_udpipe_file` | 학습된 `GruTokenizer`(또는 `GenericTokenizer`·`CzechTokenizer`)와 선택적 `MultiwordSplitter`를 `UdpipeContainer::new_tokenizer_only`/`to_tokenizer_only_bytes`로 `.udpipe` v3 컨테이너(`num_taggers = 0`, `has_parser = 0`)에 패키징해 `TokenizerModel`·`Model`·`Pipeline` 왕복 실행을 보장합니다(`DQ-59`). |
 | `udpipe2_train` · `consistent_feats` | `training-2` 예정 | UDPipe 2 다중 태스크 학습 그래프·통합 루프·`consistent_feats` 생성기 | `udpipe2.py` 실측 정본(`LazyAdam`, `clip_gradient`, `label_smoothing`, `word_dropout`/`char_dropout`, `epochs` 구간 스케줄)과 `gen_consistent_feats_tables.py` 알고리즘을 `candle-core` 및 공통 인프라 위에 구축할 예정입니다. |
 | `convert` | `training-3` 예정 | `UDPipe Native Bundle` v1 정식 패키저 및 순수 Rust 오프라인 변환 도구 | `neural-3`에서 정본화한 TF 1.x 체크포인트·`mappings.pickle`·`consistent_feats.table` 매핑을 정식 변환 도구로 구현해 이연 항목 `O-2`를 최종 소비할 예정입니다. |
@@ -220,8 +220,8 @@ flowchart TD
 
 ### 결정 원장과 이원 feature 8단계 `cargo xtask ci`
 
-- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`), 설계 결정(`decisions.json`), 조건부 이연(`deferred.json`), 기각 설계안(`rejected.json`), 도메인 용어(`glossary.json`)의 5종 JSON 레지스터(총 81건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
-- **이원 feature 8단계 자동 검증 (`cargo xtask ci`, `DQ-2`, `DQ-60`)**:
+- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`), 설계 결정(`decisions.json`), 조건부 이연(`deferred.json`), 기각 설계안(`rejected.json`), 도메인 용어(`glossary.json`)의 5종 JSON 레지스터(총 82건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
+- **이원 feature 8단계 자동 검증 (`cargo xtask ci`, `DQ-2`, `DQ-60`, `DQ-61`)**:
   1. `cargo fmt --all -- --check`: 전역 코드 서식 일관성을 검사합니다.
   2. `cargo clippy --workspace --all-targets -- -D warnings`: 기본 추론 빌드 프로필에서 모든 타깃 경고를 오류로 차단합니다.
   3. `cargo clippy --workspace --all-targets --features udpipe/train -- -D warnings`: 학습 활성 빌드 프로필에서 모든 타깃 경고를 오류로 차단합니다.
