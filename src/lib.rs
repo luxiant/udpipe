@@ -1,7 +1,47 @@
-//! Pure Rust UDPipe library facade.
+//! Pure safe Rust UDPipe library facade.
 //!
-//! This crate provides the public entry point aligned with the UDPipe pipeline
-//! architecture and re-exports foundational infrastructure and core domain types.
+//! `udpipe` unifies UDPipe 1 tokenization/detokenization/I/O formats and UDPipe 2
+//! multi-task neural tagging, lemmatization, dependency parsing, dataset encoding,
+//! and Universal Dependencies evaluation into a single thread-safe (`Send + Sync`)
+//! unidirectional pipeline without C++ FFI, Python `pickle`, or heavy ML runtime
+//! dependencies in the default inference profile.
+//!
+//! # Quick Start (Inference & Evaluation)
+//!
+//! ```rust
+//! use udpipe::{
+//!     Evaluator, NoopModelBackend, Pipeline, new_input_format, new_output_format,
+//! };
+//!
+//! // Tokenize raw text with the built-in generic rule tokenizer and serialize to CoNLL-U.
+//! let mut reader = new_input_format("generic_tokenizer")?;
+//! let sentences = reader.read_sentences("Hello world.")?;
+//! let mut writer = new_output_format("conllu")?;
+//! let mut conllu = Vec::new();
+//! for sentence in &sentences {
+//!     writer.write_sentence(sentence, &mut conllu)?;
+//! }
+//! writer.finish_document(&mut conllu)?;
+//! let conllu_text = String::from_utf8(conllu)
+//!     .map_err(|err| udpipe::UdpipeError::Unicode(err.to_string()))?;
+//!
+//! // Run a Pipeline format conversion (CoNLL-U -> horizontal) and evaluate against gold.
+//! let backend = NoopModelBackend;
+//! let pipeline = Pipeline::new(&backend, "conllu", Pipeline::NONE, Pipeline::NONE, "horizontal")?;
+//! let horizontal = pipeline.process(&conllu_text)?;
+//! assert_eq!(horizontal.trim(), "Hello world .");
+//!
+//! let report = Evaluator::evaluate_conllu(&conllu_text, &conllu_text)?;
+//! assert!((report.tokens.f1 - 1.0).abs() < 1e-12);
+//! # Ok::<(), udpipe::UdpipeError>(())
+//! ```
+//!
+//! # Optional Training & Offline Conversion (`feature = "train"`)
+//!
+//! Enable `features = ["train"]` (or `"train-cuda"` / `"train-metal"`) to access
+//! `udpipe::train` for GRU tokenizer training, multiword splitter training,
+//! UDPipe 2 multi-task neural training, native bundle packaging, and offline
+//! TensorFlow v2 / `.npz` conversion.
 
 // DD:DQ-1 — Expose root udpipe facade crate with deny(unsafe_code).
 // DD:DQ-3 — Enforce edition 2024 and time-neutral workspace conventions.
@@ -18,16 +58,18 @@
 // DD:DQ-54 — Complete top-level udpipe facade with Model, ModelLimits, and Udpipe2Model.
 // DD:DQ-60 — Expose optional udpipe::train module gated behind the train feature.
 // DD:DQ-71 — Complete udpipe::train facade with bundle_pack and convert offline conversion APIs.
+// DD:DQ-82 — Finalize top-level facade re-exports (Udpipe2Manifest, JsonValue, METRIC_NAMES) and runnable doctests.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
 pub use udpipe_core::{
     AnnotationTasks, Annotator, AnnotatorOptions, Dataset, DatasetBatch, DatasetMappings,
     DatasetOptions, EmptyNode, EncodedSentence, EvaluationOptions, EvaluationReport, Evaluator,
-    FactorKind, FactorMapping, InputFormat, MetricScore, ModelBackend, MultiwordToken,
-    NoopModelBackend, OutputFormat, PAD_ID, Pipeline, ROOT_ID, Sentence, TokenMisc, Tokenizer,
-    UNK_ID, Vocabulary, Word, apply_lemma_rule, generate_lemma_rule, new_output_format,
+    FactorKind, FactorMapping, InputFormat, METRIC_NAMES, MetricScore, ModelBackend,
+    MultiwordToken, NoopModelBackend, OutputFormat, PAD_ID, Pipeline, ROOT_ID, Sentence, TokenMisc,
+    Tokenizer, UNK_ID, Vocabulary, Word, apply_lemma_rule, generate_lemma_rule, new_output_format,
 };
+pub use udpipe_infra::json::{JsonValue, Udpipe2Manifest};
 pub use udpipe_infra::{
     BinaryDecoder, BinaryEncoder, BinaryLimits, LzmaLimits, NamedValues, UdpipeContainer,
     UdpipeError, UdpipeResult,
@@ -68,6 +110,24 @@ pub mod neural {
 }
 
 /// Pure safe Rust training infrastructure and model trainers re-exported from `udpipe-train`.
+///
+/// # Example
+///
+/// ```rust
+/// use udpipe::train::{MultiwordSplitterTrainer, MultiwordSplitterTrainerConfig, TrainDevice};
+/// use udpipe::{MultiwordToken, Sentence};
+///
+/// let mut sent = Sentence::new();
+/// sent.add_word("de");
+/// sent.add_word("el");
+/// sent.multiword_tokens.push(MultiwordToken::new(1, 2, "del", ""));
+///
+/// let splitter = MultiwordSplitterTrainer::new(MultiwordSplitterTrainerConfig::new())?
+///     .train(&[sent])?;
+/// assert_eq!(TrainDevice::Cpu.resolved_description()?, "cpu");
+/// assert!(!splitter.to_payload_bytes()?.is_empty());
+/// # Ok::<(), udpipe::UdpipeError>(())
+/// ```
 #[cfg(feature = "train")]
 pub mod train {
     pub use udpipe_train::*;

@@ -46,5 +46,13 @@
     "summary": "REST 서버와 클라이언트 구현을 위해 tokio, hyper, axum, actix-web, reqwest, tiny_http 같은 외부 비동기 런타임이나 HTTP 프레임워크 크레이트를 워크스페이스 의존성으로 도입하는 안을 기각한다.",
     "rationale": "UDPipe 추론은 CPU 바운드 연산으로 비동기 런타임의 이점이 제한적인 반면, 대형 비동기 HTTP 생태계 도입 시 전이 의존성 폭증, 빌드 시간 증가, 메이저 버전 교체 및 유지보수 파손 위험이 불변식 F-2와 DQ-14의 시점 중립성 원칙에 반하기 때문이다.",
     "alternative": "DQ-73, DQ-74, DQ-75, DQ-76에 따라 표준 라이브러리 std::net(TcpListener, TcpStream)과 유계 고정 워커 스레드풀 위에 순수 안전 Rust HTTP/1.1 서버 및 클라이언트를 직접 구현한다."
+  },
+  {
+    "id": "rej:external-cli-parsers",
+    "title": "clap·argh·bpaf 등 외부 CLI 인자 파서 크레이트 도입 기각",
+    "phase": "service-2",
+    "summary": "crates/udpipe-cli 및 crates/udpipe-server 바이너리의 명령행 인자 처리를 위해 clap, argh, bpaf, structopt 같은 외부 CLI 파서 크레이트와 파생 매크로 생태계를 워크스페이스 의존성으로 도입하는 안을 기각한다.",
+    "rationale": "외부 CLI 파서 크레이트는 proc-macro 전이 의존성과 빈번한 메이저 버전 변경을 동반해 빌드 시간과 시점 중립성(F-2, DQ-14) 유지 비용을 높이는 반면, UDPipe의 하위 명령과 옵션 구문은 std::env::args 기반 순수 안전 Rust 파서로 명확하고 결정론적으로 검증할 수 있기 때문이다.",
+    "alternative": "DQ-76, DQ-79, DQ-80, DQ-81에 따라 표준 라이브러리 기반의 순수 안전 Rust CLI 인자 파서와 단위·서브프로세스 테스트를 직접 구현한다."
   }
 ]

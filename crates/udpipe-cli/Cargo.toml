@@ -1,0 +1,28 @@
+[package]
+name = "udpipe-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "udpipe_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "udpipe"
+path = "src/main.rs"
+doc = false
+
+[features]
+default = []
+train = ["udpipe/train"]
+train-cuda = ["train", "udpipe/train-cuda"]
+train-metal = ["train", "udpipe/train-metal"]
+
+[dependencies]
+udpipe = { path = "../.." }
+udpipe-server.workspace = true
+
+[lints]
+workspace = true

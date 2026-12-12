@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/udpipe-infra", "crates/udpipe-core", "crates/udpipe-tokenizer", "crates/udpipe-neural", "crates/udpipe-train", "crates/udpipe-server", "xtask"]
+members = [".", "crates/udpipe-infra", "crates/udpipe-core", "crates/udpipe-tokenizer", "crates/udpipe-neural", "crates/udpipe-train", "crates/udpipe-server", "crates/udpipe-cli", "xtask"]
 resolver = "3"
 
 [workspace.package]
@@ -56,4 +56,8 @@ workspace = true
 
 [[test]]
 name = "train_facade"
+required-features = ["train"]
+
+[[example]]
+name = "train_and_bundle"
 required-features = ["train"]

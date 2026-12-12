@@ -3,6 +3,8 @@
 // DD:DQ-60 — Extend cargo xtask ci to verify both default inference and udpipe/train builds plus default tree isolation.
 // DD:DQ-61 — Enforce 8-stage dual-feature CI and cargo tree -p udpipe --edges normal isolation check.
 // DD:DQ-77 — Extend default udpipe dependency tree isolation check to forbid udpipe-server.
+// DD:DQ-79 — Isolate default udpipe-cli dependency tree from udpipe-train and candle-core.
+// DD:DQ-83 — Extend 8-stage CI to udpipe/train,udpipe-cli/train and dual default tree isolation checks.
 #![deny(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -236,13 +238,13 @@ fn run_ci(root: &Path) -> ExitCode {
             envs: &[],
         },
         CiStep {
-            label: "3/8 cargo clippy (udpipe/train)",
+            label: "3/8 cargo clippy (udpipe/train,udpipe-cli/train)",
             args: &[
                 "clippy",
                 "--workspace",
                 "--all-targets",
                 "--features",
-                "udpipe/train",
+                "udpipe/train,udpipe-cli/train",
                 "--",
                 "-D",
                 "warnings",
@@ -255,8 +257,13 @@ fn run_ci(root: &Path) -> ExitCode {
             envs: &[],
         },
         CiStep {
-            label: "5/8 cargo test (udpipe/train)",
-            args: &["test", "--workspace", "--features", "udpipe/train"],
+            label: "5/8 cargo test (udpipe/train,udpipe-cli/train)",
+            args: &[
+                "test",
+                "--workspace",
+                "--features",
+                "udpipe/train,udpipe-cli/train",
+            ],
             envs: &[],
         },
         CiStep {
@@ -265,13 +272,13 @@ fn run_ci(root: &Path) -> ExitCode {
             envs: &[("RUSTDOCFLAGS", "-D warnings")],
         },
         CiStep {
-            label: "7/8 cargo doc (udpipe/train)",
+            label: "7/8 cargo doc (udpipe/train,udpipe-cli/train)",
             args: &[
                 "doc",
                 "--workspace",
                 "--no-deps",
                 "--features",
-                "udpipe/train",
+                "udpipe/train,udpipe-cli/train",
             ],
             envs: &[("RUSTDOCFLAGS", "-D warnings")],
         },
@@ -299,7 +306,7 @@ fn run_ci(root: &Path) -> ExitCode {
     }
 
     println!(
-        "==> [8/8 check-ledger & default tree isolation] verifying docs/decisions, Rust sources, and default udpipe dependencies"
+        "==> [8/8 check-ledger & default tree isolation] verifying docs/decisions, Rust sources, and default udpipe/udpipe-cli dependencies"
     );
     let ledger_code = run_check_ledger(root);
     if ledger_code != ExitCode::SUCCESS {
@@ -314,19 +321,38 @@ fn run_ci(root: &Path) -> ExitCode {
 }
 
 fn check_default_inference_tree(cargo: &str, root: &Path) -> ExitCode {
-    let args = ["tree", "-p", "udpipe", "--edges", "normal"];
+    let udpipe_code = check_tree_forbids(
+        cargo,
+        root,
+        "udpipe",
+        &["udpipe-train", "candle-core", "udpipe-server", "udpipe-cli"],
+    );
+    if udpipe_code != ExitCode::SUCCESS {
+        return udpipe_code;
+    }
+
+    check_tree_forbids(cargo, root, "udpipe-cli", &["udpipe-train", "candle-core"])
+}
+
+fn check_tree_forbids(
+    cargo: &str,
+    root: &Path,
+    package: &str,
+    forbidden_crates: &[&str],
+) -> ExitCode {
+    let args = ["tree", "-p", package, "--edges", "normal"];
     println!("==> [8/8 cargo tree] {cargo} {}", args.join(" "));
     let output = match Command::new(cargo).current_dir(root).args(args).output() {
         Ok(out) => out,
         Err(err) => {
-            eprintln!("CI step [8/8 cargo tree] failed to spawn: {err}");
+            eprintln!("CI step [8/8 cargo tree -p {package}] failed to spawn: {err}");
             return ExitCode::from(1);
         }
     };
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         eprintln!(
-            "CI step [8/8 cargo tree] failed with status {}:\n{stderr}",
+            "CI step [8/8 cargo tree -p {package}] failed with status {}:\n{stderr}",
             output.status
         );
         return ExitCode::from(1);
@@ -335,7 +361,7 @@ fn check_default_inference_tree(cargo: &str, root: &Path) -> ExitCode {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let mut forbidden = Vec::new();
     for line in stdout.lines() {
-        for crate_name in ["udpipe-train", "candle-core", "udpipe-server"] {
+        for &crate_name in forbidden_crates {
             if contains_tree_crate_token(line, crate_name) {
                 forbidden.push((crate_name, line.trim().to_string()));
             }
@@ -344,7 +370,7 @@ fn check_default_inference_tree(cargo: &str, root: &Path) -> ExitCode {
 
     if !forbidden.is_empty() {
         eprintln!(
-            "Default udpipe dependency tree must not contain training or server crates, found {} violation(s):",
+            "Default {package} dependency tree must not contain forbidden crates, found {} violation(s):",
             forbidden.len()
         );
         for (crate_name, line) in forbidden {
@@ -353,9 +379,12 @@ fn check_default_inference_tree(cargo: &str, root: &Path) -> ExitCode {
         return ExitCode::from(1);
     }
 
-    println!(
-        "Default udpipe dependency tree verified: 0 udpipe-train, 0 candle-core, 0 udpipe-server."
-    );
+    let summary = forbidden_crates
+        .iter()
+        .map(|name| format!("0 {name}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    println!("Default {package} dependency tree verified: {summary}.");
     ExitCode::SUCCESS
 }
 

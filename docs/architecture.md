@@ -27,9 +27,9 @@ flowchart TD
     neural["4계층: udpipe-neural (경량 텐서·BiRNN·Biaffine·CLE·WEmbeddingProvider)"]
     train["5계층: udpipe-train (학습 인프라·GRU/MWT 학습·.udpipe 패키징·UDPipe 2 학습/변환)"]
     server["6계층: udpipe-server (크로스 플랫폼 멀티스레드 HTTP/1.1 REST 서버·클라이언트·단독 바이너리)"]
-    cli["6계층 예정: udpipe-cli (service-2 통합 CLI)"]
+    cli["6계층: udpipe-cli (통합 udpipe CLI, optional train feature)"]
     facade["최상위 파사드: udpipe (공개 API 통합 재노출, optional train feature)"]
-    xtask["검증 도구: xtask (이원 feature 8단계 CI 및 원장·격리 검사)"]
+    xtask["검증 도구: xtask (이원 feature 8단계 CI 및 원장·이중 격리 검사)"]
 
     infra --> core
     core --> tok
@@ -43,21 +43,22 @@ flowchart TD
     train -. "feature = train" .-> facade
     facade --> server
     facade --> cli
-    server -. "선택 연동" .-> cli
+    server --> cli
 ```
 
-### 현재 구축된 워크스페이스 멤버 (8멤버 기준선)
+### 현재 구축된 워크스페이스 멤버 (9멤버 최종 기준선)
 
 | 멤버 경로 | 크레이트명 | 역할 및 경계 |
 |---|---|---|
-| `.` | `udpipe` | 최상위 공개 라이브러리 파사드입니다. 기본 feature(`default = []`)는 `udpipe-train`, `candle-core`, `udpipe-server`에 일절 의존하지 않으며 `udpipe-infra` 기반 타입, `udpipe-core`, `udpipe-tokenizer`, `udpipe-neural` 전체 공개 표면을 루트 및 `pub mod infra`, `core`, `tokenizer`, `neural`로 재노출합니다. 선택적 `train`, `train-cuda`, `train-metal` feature 활성 시 `#[cfg(feature = "train")] pub mod train`으로 `udpipe-train` 표면을 노출합니다(`DQ-56`, `DQ-60`, `DQ-73`). |
+| `.` | `udpipe` | 최상위 공개 라이브러리 파사드입니다. 기본 feature(`default = []`)는 `udpipe-train`, `candle-core`, `udpipe-server`, `udpipe-cli`에 일절 의존하지 않으며 `udpipe-infra` 기반 타입(`Udpipe2Manifest`, `JsonValue` 포함), `udpipe-core`(`METRIC_NAMES` 포함), `udpipe-tokenizer`, `udpipe-neural` 공개 표면을 루트 및 `pub mod infra`, `core`, `tokenizer`, `neural`로 재노출합니다. 선택적 `train`, `train-cuda`, `train-metal` feature 활성 시 `#[cfg(feature = "train")] pub mod train`으로 `udpipe-train` 표면을 노출하며, 크레이트 루트 doctest와 실행 예제(`examples/basic_pipeline.rs`, `examples/train_and_bundle.rs`), 루트 `README.md`를 제공합니다(`DQ-56`, `DQ-60`, `DQ-73`, `DQ-82`). |
 | `crates/udpipe-infra` | `udpipe-infra` | 1계층 기반 인프라 크레이트입니다. 상위 도메인(문장, 토크나이저, 신경망, 학습)에 전혀 의존하지 않으며 8개 모듈로 완결됩니다. |
 | `crates/udpipe-core` | `udpipe-core` | 2계층 핵심 도메인·입출력·파이프라인·데이터셋·평가 크레이트입니다. `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않고 7개 모듈로 완결됩니다(`DQ-20`~`DQ-29`, `DQ-41`·`DQ-45` 릴리스 빌드 수정). |
 | `crates/udpipe-tokenizer` | `udpipe-tokenizer` | 3계층 토큰화·문장 분리·다중어 분리·`.udpipe` 토크나이저 백엔드·디토크나이저 크레이트입니다. `udpipe-core`와 `udpipe-infra`만 참조하며 외부 크레이트 직접 의존 0건을 유지한 채 9개 공개 모듈과 내부 공유 `url_detector`로 완결됩니다(`DQ-30`~`DQ-39`). |
 | `crates/udpipe-neural` | `udpipe-neural` | 4계층 순수 안전 Rust `f32` 신경망 추론 코어·MST 디코더·컨텍스트 임베딩 공급자·사후 형태소 중의성 해소·UDPipe 2 추론 엔진·네이티브 번들 v1·통합 `Model`/`Udpipe2Model` 크레이트입니다. 워크스페이스 내부 크레이트(`udpipe-tokenizer`, `udpipe-core`, `udpipe-infra`)와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트 0건으로 9개 공개 모듈(`tensor`, `ops`, `rnn`, `mst`, `wembedding`, `morpho`, `network`, `bundle`, `model`)을 완결했습니다(`DQ-40`~`DQ-55`, `O-3` 소비 닫힘, `neural` 아크 공식 종결). |
 | `crates/udpipe-train` | `udpipe-train` | 5계층 학습 크레이트입니다. 루트 `[workspace.dependencies]`에 신규 승인된 `candle-core = { version = "0.11", default-features = false }` 단일 외부 크레이트를 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리하고(`F-2`, `DQ-56`), `cuda`·`metal` 패스스루 feature를 제공합니다. `training-1`에서 공통 학습 인프라·GRU/MWT 학습·`.udpipe` 패키징 8개 공개 모듈(`device`, `rng`, `optim`, `schedule`, `metrics`, `tokenizer_gru`, `multiword`, `udpipe_pack`, `DQ-56`~`DQ-61`)을, `training-2`에서 내부 `udpipe2_graph`와 공개 `consistent_feats`·`udpipe2_trainer`(`DQ-62`~`DQ-67`)를, 그리고 `training-3`에서 신규 외부 의존성 0건의 정식 번들 패키저 `bundle_pack`과 순수 안전 Rust 오프라인 1회 변환 모듈 `convert`(`DQ-68`~`DQ-72`, `O-2` 소비 닫힘)를 완성해 `training` 아크를 공식 종결했습니다(`DQ-56`~`DQ-72`). |
-| `crates/udpipe-server` | `udpipe-server` | 6계층 서비스 크레이트(`udpipe-server -> udpipe` 기본 추론 전용 단방향 의존)입니다. 신규 외부 크레이트 0건으로 `std::net`·`std::thread`·내부 격리된 `serde`·`serde_json`만 사용하여 결정론적 멀티스레드 모델 레지스트리(`registry`), 순수 안전 Rust HTTP/1.1 전송 계층(`http`), OS 비종속 유계 스레드풀 REST 서버(`server`), 순수 안전 Rust REST 클라이언트(`client`), 그리고 명시적 플래그 기반 단독 바이너리(`main`)를 제공합니다(`DQ-73`~`DQ-78`, `rej:async-http-stack`, `term:model-registry`). |
-| `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`), 기본 `udpipe` 의존성 트리 격리 검증(`cargo tree -p udpipe --edges normal`에서 `udpipe-train`, `candle-core`, `udpipe-server` 각 0건), 그리고 기본/`udpipe/train` 이원 feature 8단계 통합 CI(`cargo xtask ci`)를 집행합니다(`DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`). |
+| `crates/udpipe-server` | `udpipe-server` | 6계층 서비스 크레이트(`udpipe-server -> udpipe` 기본 추론 전용 단방향 의존)입니다. 신규 외부 크레이트 0건으로 `std::net`·`std::thread`·내부 격리된 `serde`·`serde_json`만 사용하여 결정론적 멀티스레드 모델 레지스트리(`registry`), 순수 안전 Rust HTTP/1.1 전송 계층(`http`), OS 비종속 유계 스레드풀 REST 서버(`server`), 순수 안전 Rust REST 클라이언트(`client`), 단독 바이너리(`main`), 그리고 루프백 실행 예제(`examples/rest_server_client.rs`)를 제공합니다(`DQ-73`~`DQ-78`, `DQ-82`, `rej:async-http-stack`, `term:model-registry`). |
+| `crates/udpipe-cli` | `udpipe-cli` | 6계층 통합 CLI 크레이트(`udpipe-cli [optional train] -> { udpipe, udpipe-server }` 단방향 의존)입니다. 외부 CLI 파서 크레이트 도입 없이(`rej:external-cli-parsers`) 테스트 가능한 라이브러리(`udpipe_cli`)와 `doc = false` 단일 통합 바이너리(`udpipe`)를 구성하며, 기본 feature(`default = []`)에서 `udpipe-train`·`candle-core` 무의존을 유지한 채 `run`, `detokenize`, `evaluate`, `serve`, `client` 5종 기본 명령과 선택적 `train` feature 하위 명령 `train`(tokenizer·udpipe2·full)·`convert`(디렉토리·`.npz`)를 제공합니다(`DQ-79`~`DQ-83`). |
+| `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`), 기본 `udpipe`(`udpipe-train`, `candle-core`, `udpipe-server`, `udpipe-cli` 각 0건) 및 기본 `udpipe-cli`(`udpipe-train`, `candle-core` 각 0건) 이중 의존성 트리 격리 검증, 그리고 기본/`udpipe/train,udpipe-cli/train` 이원 feature 8단계 통합 CI(`cargo xtask ci`)를 집행합니다(`DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`, `DQ-79`, `DQ-83`). |
 
 ---
 
@@ -68,7 +69,7 @@ flowchart TD
 - **UDPipe 1에서 선별 흡수하는 영역**: 유니코드 분류·정규화·대소문자 사상(`unilib` 대체), 문장 모델과 6종 입출력 형식(CoNLL-U 등), GRU 및 규칙 토크나이저(`Czech`, `Generic`, `Gru`), 다중어 분리기(`MultiwordSplitter`), 디토크나이저, 그리고 선택적 체코어 PDT-C 형태소 사전 사후 중의성 해소 경계(`DQ-47`, `O-3` 소비 닫힘)만 순수 Rust로 흡수합니다.
 - **UDPipe 2로 일원화하는 영역**: 형태소 태깅(`UPOS`, `XPOS`, `UFeats`), 표제어 추출(`LEMMAS`), 의존 구문 분석(`HEAD`, `DEPREL`)은 모두 UDPipe 2의 공유 BiRNN, 문자·단어·변종 임베딩, 덧셈 편향 Biaffine 어텐션, Chu-Liu-Edmonds(CLE) 최대 신장 트리 디코딩 아키텍처로 일원화합니다. 추론 코어(`crates/udpipe-neural`)는 순수 안전 Rust `f32` 단일 정본으로 구현하고, 컨텍스트 임베딩은 `WEmbeddingProvider` 트레이트 아래 `NoneProvider`, `PrecomputedProvider`, `HttpWEmbeddingProvider`의 3종 기본 공급자로 격리하며, 자동미분이 필요한 후속 `training` 아크(`crates/udpipe-train`)에서만 최상위 `udpipe` 크레이트의 선택적 `train` feature 뒤로 `candle`을 불변식 `F-2` 내부 격리해 도입합니다(`DQ-40`, 기존 `DQ-7` 대체).
 
-### 기각된 설계안 6종 요약
+### 기각된 설계안 7종 요약
 
 | 기각 ID | 기각 대상 | 핵심 사유 및 채택 대안 |
 |---|---|---|
@@ -78,6 +79,7 @@ flowchart TD
 | `rej:swig-c-api-surface` | C++ 원시 시그니처 및 SWIG 아웃 파라미터 직역 | 실제 사용자층은 Python 표면을 사용하며 아웃 파라미터는 불변식 `F-1`과 충돌하므로 `UdpipeResult<T>`와 `snake_case`로 정렬합니다(`DQ-6`, `DQ-9`). |
 | `rej:external-lzma-crates` | `lzma-rust2`·`xz2`·`lzma-sys` 외부 LZMA 크레이트 도입 | C FFI 빌드 종속성과 외부 유지보수 리스크를 배제하기 위해 순수 안전 Rust raw LZMA1 디코더·인코더를 직접 구현합니다(`DQ-15`). |
 | `rej:async-http-stack` | `tokio`·`hyper`·`axum`·`reqwest` 등 대형 비동기 런타임 및 외부 HTTP 프레임워크 도입 | CPU 바운드 추론 특성상 비동기 런타임의 이점이 제한적이고 전이 의존성 폭증 및 유지보수 파손 위험이 불변식 `F-2`와 `DQ-14`에 반하므로, 표준 라이브러리 `std::net`과 유계 고정 워커 스레드풀 위에 순수 안전 Rust HTTP/1.1 서버·클라이언트를 직접 구현합니다(`DQ-73`~`DQ-76`). |
+| `rej:external-cli-parsers` | `clap`·`argh`·`bpaf`·`structopt` 등 외부 CLI 인자 파서 크레이트 도입 | proc-macro 전이 의존성과 잦은 메이저 버전 변경이 시점 중립성(`F-2`, `DQ-14`)을 저해하므로, `std::env::args` 기반 순수 안전 Rust 파서와 단위·서브프로세스 테스트를 직접 구현합니다(`DQ-76`, `DQ-79`, `DQ-80`, `DQ-81`). |
 
 ---
 
@@ -191,7 +193,23 @@ flowchart TD
 
 ---
 
-## 10. 모델 아티팩트 및 포맷 전략
+## 10. `udpipe-cli` 모듈 아키텍처, 최종 파사드·예제 및 `README.md` (`service-2` 구현 완료)
+
+`crates/udpipe-cli`는 `udpipe`와 `udpipe-server`만 단방향으로 참조하고 신규 외부 크레이트를 0건으로 유지하는 6계층 통합 CLI 크레이트입니다(`DQ-79`~`DQ-83`, `rej:external-cli-parsers`). `cargo doc` 출력 디렉토리 충돌을 막기 위해 라이브러리 타깃 `[lib] name = "udpipe_cli"`와 `[[bin]] name = "udpipe" (doc = false)`를 분리하고, 기본 feature(`default = []`)에서는 순수 추론 전용을 유지하면서 `train`/`train-cuda`/`train-metal` 패스스루로 학습·오프라인 변환 명령을 노출합니다.
+
+| 모듈 / 산출물 | 상태 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
+|---|---|---|---|
+| `args` | `service-2` 완료 | `CliError`, `CliResult`, `ParsedAction`, `ArgCursor`, `ArgItem`, `EXIT_SUCCESS`/`EXIT_RUNTIME_ERROR`/`EXIT_USAGE_ERROR` | `--key=val`, `--key val`, `-h`/`--help`, `-V`/`--version`, `--` 종결자를 파싱하고, 알 수 없는 명령·플래그·누락 값·비유효 수치를 종료 코드 `2`, 실행·I/O·모델 오류를 종료 코드 `1`로 일관 매핑합니다(`DQ-79`, `DQ-80`, `rej:external-cli-parsers`). |
+| `io_util` | `service-2` 완료 | `InputSource`, `extract_file_stem`, `expand_outfile_template`, `resolve_inputs`, `process_with_outfile` | 입력 파일 디렉토리(`/`, `\`)와 마지막 확장자를 제거하되 `.hidden` 선두 점 파일은 `Path::file_stem` 규약으로 보존하여 템플릿의 모든 `{}`를 치환합니다. `run`·`detokenize`·`client` 전역에서 stdin(미지정) 및 명시적 `"-"` 입력과 `--outfile` 내 `{}` 조합을 종료 코드 `2`로 거부합니다(`DQ-80`). |
+| `cmd_run` | `service-2` 완료 | `RunOptions`, `parse_run_args`, `execute_run` | `Model::load`와 `Pipeline` 추론을 연결합니다. 단계 미지정 시 `--input`(기본 `conllu`) -> `--output`(기본 `conllu`) 패스스루, `--tokenize`/`--tokenizer`의 `--input` 우선, `input=generic_tokenizer`의 `udpipe::new_input_format -> model.annotate_batch(1회, DQ-5) -> new_output_format`(`--immediate` 포함), `--wembedding-server`/`--wembedding-npz` 상호 배타 거부(코드 `2`), `TokenizerOnly` 모델에 UDPipe 2 옵션 거부(`UdpipeError::Config`, 코드 `1`)를 집행합니다(`DQ-80`). |
+| `cmd_detokenize` · `cmd_evaluate` | `service-2` 완료 | `DetokenizeOptions`, `EvaluateOptions`, `execute_detokenize`, `execute_evaluate` | `Detokenizer` 기반 CoNLL-U 공백 복원(`--outfile` 지원)과 공식 13종 UD `Evaluator::evaluate_conllu_with_options`(`-c`/`--counts`, `--no-single-root`, 시스템 파일 `"-"` stdin 지원)를 제공합니다(`DQ-80`). |
+| `cmd_serve` · `cmd_client` | `service-2` 완료 | `ServeOptions`, `ServeModelArg`, `ClientOptions`, `execute_serve`, `execute_client` | `crates/udpipe-server/src/` 무변경 상태에서 `udpipe_server` 공개 API만 재사용하여 `DQ-78` 플래그 정본 기반 포그라운드 서버(`listening on http://<addr> ...` stderr flush)와 `UdpipeClient` 클라이언트(`--list-models`, `--encoding` 3종, `--chunk-bytes`, 단축 플래그)를 제공합니다(`DQ-80`). |
+| `cmd_train` · `cmd_convert` (`feature = "train"`) | `service-2` 완료 | `FullTokenizerMode`, `TrainTokenizerOptions`, `TrainUdpipe2Options`, `TrainFullOptions`, `ConvertCliOptions`, `parse_train_device` | `train tokenizer`(`MultiwordSplitterTrainer` 기본 포함 + `pack_tokenizer_udpipe_file`), `train udpipe2`(`BundlePackager::write_bundle_file`), `train full`(`train_and_package_bundle`), `convert`(디렉토리 `convert_udpipe2_dir_to_file` 및 `--npz` + 명시적 `--mappings-json` `convert_udpipe2_npz_to_bundle`)를 제공합니다. `train` 미활성 빌드에서는 `--features train` 안내를 stderr에 출력하고 종료 코드 `2`로 종료합니다(`DQ-81`). |
+| 최종 파사드 · 예제 · `README.md` | `service-2` 완료 | `src/lib.rs`, `examples/basic_pipeline.rs`, `examples/train_and_bundle.rs`, `crates/udpipe-server/examples/rest_server_client.rs`, `README.md` | 최상위 `src/lib.rs`에 `Udpipe2Manifest`, `JsonValue`, `METRIC_NAMES`를 승격하고 기본 추론·평가 및 `#[cfg(feature = "train")]` 실행 doctest를 완비했으며, 3종 실행 예제와 루트 `README.md`로 6개 아크 전체 사용 표면을 마감했습니다(`DQ-6`, `DQ-82`). |
+
+---
+
+## 11. 모델 아티팩트 및 포맷 전략
 
 1. **기존 `.udpipe` 토크나이저 파일 직접 적재 (`DQ-8`, `DQ-17`)**:
    - 사용자가 기존에 보유한 `.udpipe` 모델 파일을 외부 변환 도구 없이 그대로 적재할 수 있도록 `UdpipeContainer`가 최상위 헤더와 섹션 1을 직접 판독합니다.
@@ -236,20 +254,20 @@ flowchart TD
 
 ---
 
-## 11. 거버넌스, 검증 파이프라인 및 이연 현황
+## 12. 거버넌스, 검증 파이프라인 및 이연 현황
 
 ### 결정 원장과 이원 feature 8단계 `cargo xtask ci`
 
-- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`), 설계 결정(`decisions.json`, 78건), 조건부 이연(`deferred.json`), 기각 설계안(`rejected.json`), 도메인 용어(`glossary.json`)의 5종 JSON 레지스터(총 101건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
-- **이원 feature 8단계 자동 검증 (`cargo xtask ci`, `DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`)**:
+- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`, 2건), 설계 결정(`decisions.json`, 83건), 조건부 이연(`deferred.json`, 5건), 기각 설계안(`rejected.json`, 7건), 도메인 용어(`glossary.json`, 10건)의 5종 JSON 레지스터(총 107건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
+- **이원 feature 8단계 자동 검증 (`cargo xtask ci`, `DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`, `DQ-79`, `DQ-83`)**:
   1. `cargo fmt --all -- --check`: 전역 코드 서식 일관성을 검사합니다.
-  2. `cargo clippy --workspace --all-targets -- -D warnings`: 기본 추론 빌드 프로필에서 모든 타깃 경고를 오류로 차단합니다.
-  3. `cargo clippy --workspace --all-targets --features udpipe/train -- -D warnings`: 학습 활성 빌드 프로필에서 모든 타깃 경고를 오류로 차단합니다.
-  4. `cargo test --workspace`: 기본 추론 빌드 프로필에서 전 멤버 크레이트의 테스트를 실행합니다.
-  5. `cargo test --workspace --features udpipe/train`: 학습 활성 빌드 프로필(`tests/train_facade.rs` 포함)에서 전 멤버 크레이트의 테스트를 실행합니다.
-  6. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`: 기본 추론 빌드 프로필의 공개 문서 누락과 깨진 링크를 차단합니다.
-  7. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --features udpipe/train`: 학습 활성 빌드 프로필(`udpipe::train` 포함)의 공개 문서 누락과 깨진 링크를 차단합니다.
-  8. `cargo xtask check-ledger` 및 `cargo tree -p udpipe --edges normal`: 원장 5종의 스키마·식별자·번호 연속성, `deferred` 상태와 `close_reason` 상호 정합성, 모든 `.rs` 파일의 `// DD:<ID>` 표지 실존 여부, 프로덕션 소스 내 `unsafe`·금지 패턴 0건, `#[error("...")]` 내 `DD:` 표지 혼입 0건을 검증하고, 기본 `udpipe` 의존성 트리에 `udpipe-train`, `candle-core`, `udpipe-server`가 각 0건임을 기계적으로 검증합니다.
+  2. `cargo clippy --workspace --all-targets -- -D warnings`: 기본 추론 빌드 프로필에서 모든 타깃(예제 포함) 경고를 오류로 차단합니다.
+  3. `cargo clippy --workspace --all-targets --features udpipe/train,udpipe-cli/train -- -D warnings`: 학습 활성 빌드 프로필에서 모든 타깃(학습 예제 및 CLI 학습 명령 포함) 경고를 오류로 차단합니다.
+  4. `cargo test --workspace`: 기본 추론 빌드 프로필에서 전 멤버 크레이트의 단위·통합·doctest를 실행합니다.
+  5. `cargo test --workspace --features udpipe/train,udpipe-cli/train`: 학습 활성 빌드 프로필(`tests/train_facade.rs`, `udpipe::train` doctest, `udpipe-cli` 학습·변환 통합 테스트 포함)에서 전 멤버 크레이트의 테스트를 실행합니다.
+  6. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`: 기본 추론 빌드 프로필의 공개 문서 누락과 깨진 링크를 차단합니다(`[[bin]] name = "udpipe"`의 `doc = false`로 `target/doc/udpipe/` 충돌 방지).
+  7. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --features udpipe/train,udpipe-cli/train`: 학습 활성 빌드 프로필(`udpipe::train`, `udpipe_cli::{cmd_train,cmd_convert}` 포함)의 공개 문서 누락과 깨진 링크를 차단합니다.
+  8. `cargo xtask check-ledger` 및 이중 `cargo tree` 격리 검증: 원장 5종의 스키마·식별자·번호 연속성, `deferred` 상태와 `close_reason` 상호 정합성, 모든 `.rs` 파일의 `// DD:<ID>` 표지 실존 여부, 프로덕션 소스 내 `unsafe`·금지 패턴 0건, `#[error("...")]` 내 `DD:` 표지 혼입 0건을 검증하고, ① `cargo tree -p udpipe --edges normal`에서 `udpipe-train`, `candle-core`, `udpipe-server`, `udpipe-cli` 각 0건, ② `cargo tree -p udpipe-cli --edges normal`에서 `udpipe-train`, `candle-core` 각 0건임을 기계적으로 검증합니다.
 
 ### 조건부 이연 항목 현황
 

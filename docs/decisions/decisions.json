@@ -916,5 +916,64 @@
     "affected_crates": [
       "udpipe-server"
     ]
+  },
+  {
+    "id": "DQ-79",
+    "title": "crates/udpipe-cli 9멤버 워크스페이스 편입, 단방향 계층, train feature 격리 및 신규 외부 의존성 0건 계약",
+    "phase": "service-2",
+    "status": "확정",
+    "summary": "crates/udpipe-cli를 udpipe-cli [optional train] -> { udpipe, udpipe-server } 단방향 계층(edition = \"2024\", [lints] workspace = true, #![deny(unsafe_code)], #![warn(missing_docs)])으로 9멤버 워크스페이스에 편입하고, 테스트 가능한 라이브러리 모듈(udpipe_cli) 위에 단일 통합 바이너리([[bin]] name = \"udpipe\", cargo doc 경로 충돌 방지를 위한 doc = false)을 구성한다. udpipe-cli는 기본 feature(default = [])에서 순수 추론 전용(udpipe-train·candle-core 무의존)을 유지하고 train = [\"udpipe/train\"], train-cuda = [\"train\", \"udpipe/train-cuda\"], train-metal = [\"train\", \"udpipe/train-metal\"] 패스스루를 제공하며, train 비활성 빌드에서 train·convert 하위 명령 호출 시 stderr에 --features train 안내를 출력하고 비-0 종료 코드로 종료한다. 루트 [workspace.dependencies]에 신규 외부 크레이트 0건을 유지하고 선행 6개 내부 크레이트의 프로덕션 소스(crates/udpipe-{infra,core,tokenizer,neural,train}/ 및 crates/udpipe-server/src/)는 0바이트 무변경을 원칙으로 한다.",
+    "rationale": "DQ-14의 순수 안전 Rust 우선 원칙과 DQ-40·DQ-56의 추론·학습 의존성 격리를 통합 CLI 바이너리 계층까지 일관되게 관철하기 위함이다.",
+    "affected_crates": [
+      "udpipe-cli",
+      "xtask"
+    ]
+  },
+  {
+    "id": "DQ-80",
+    "title": "통합 udpipe CLI 명시적 하위 명령 단일 정본(run, detokenize, evaluate, serve, client) 및 오류 종료 코드 계약",
+    "phase": "service-2",
+    "status": "확정",
+    "summary": "crates/udpipe-cli는 모호한 플래그 폴백 없이 명시적 하위 명령 체계를 단일 정본으로 채택하여 run(Model::load·Pipeline 추론, --tokenize/--tokenizer, --tag/--tagger, --parse/--parser, --input [conllu·generic_tokenizer·horizontal·vertical], --output 6종, --immediate, --outfile {} 템플릿 [stdin+{} 거부], --wembedding-server/--wembedding-npz, --morpho-dict, --variant, --no-single-root), detokenize(Detokenizer, --outfile 지원), evaluate(Evaluator 공식 13종 UD 지표 표, -c/--counts, --no-single-root, 시스템 파일 '-' 표준입력 지원), serve(udpipe-server 라이브러리 재사용 및 DQ-78 플래그 정본 공유), client(UdpipeClient --list-models 및 /process·분할 전송 호출)의 5종 기본 하위 명령을 제공한다. input=generic_tokenizer는 최상위 udpipe::new_input_format -> model.annotate_batch 1회(DQ-5) -> udpipe::new_output_format 경로로 처리하며, 전역·하위 명령별 -h/--help, -V/--version과 일관된 종료 코드(0 정상, 1 실행·I/O·모델 오류, 2 인자·사용법 오류)를 강제한다.",
+    "rationale": "UDPipe 1·2의 분산된 CLI와 REST 도구를 하나의 일관된 순수 Rust 실행 파일로 통합하면서 불변식 F-1의 결정론 및 명확한 오류 전파를 충족하기 위함이다.",
+    "affected_crates": [
+      "udpipe-cli"
+    ]
+  },
+  {
+    "id": "DQ-81",
+    "title": "선택적 train feature CLI 하위 명령(train, convert) 계약",
+    "phase": "service-2",
+    "status": "확정",
+    "summary": "crates/udpipe-cli의 선택적 train feature가 활성화된 빌드에서 train(tokenizer: GruTokenizerTrainer + 선택적 MultiwordSplitterTrainer -> .udpipe 패키징; udpipe2: Udpipe2Trainer + ConsistentFeatsMode + 선택적 내장 토크나이저 -> UDPipe Native Bundle v1; full: train_and_package_bundle 일괄 파이프라인)과 convert(convert_udpipe2_dir_to_file 및 convert_udpipe2_npz_to_bundle 기반 원본 UDPipe 2 배포물 -> UDPipe Native Bundle v1 1회 변환 및 ConvertReport 요약 출력) 하위 명령을 제공한다. 모든 학습·장치(--device auto|cpu|cuda:N|metal:N)·변환 플래그는 udpipe::train 공개 설정 구조체와 1:1 대응시키며, 잘못된 값이나 조합은 실행 전 명확한 오류와 비-0 종료 코드로 거부한다.",
+    "rationale": "기본 추론 바이너리의 경량성을 해치지 않으면서 학습·패키징·오프라인 1회 변환 워크플로를 동일한 udpipe CLI 표면으로 통합 제공하기 위함이다.",
+    "affected_crates": [
+      "udpipe-cli"
+    ]
+  },
+  {
+    "id": "DQ-82",
+    "title": "최상위 udpipe 최종 파사드 정비, 실행 가능한 examples/ 및 루트 README.md 완성 계약",
+    "phase": "service-2",
+    "status": "확정",
+    "summary": "DQ-6의 Python Wrapper(ufal.udpipe) 및 udpipe2 API 연속성 기준으로 최상위 src/lib.rs의 공개 재노출 표면, 크레이트 루트 rustdoc 문서, 실행 검증되는 doctest를 최종 정비한다. 아울러 cargo xtask ci의 --all-targets에서 자동 빌드·검사되는 실행 예제 3종(루트 examples/basic_pipeline.rs, 루트 examples/train_and_bundle.rs [required-features = [\"train\"]], crates/udpipe-server/examples/rest_server_client.rs)을 작성하여 단방향 의존성 경계를 훼손하지 않고 추론·평가·학습·REST 서빙 사용법을 제시하며, 프로젝트 소개·9멤버 6계층 아키텍처·빠른 시작·CI 검증·MPL-2.0 라이선스를 담은 루트 README.md를 완성한다.",
+    "rationale": "라이브러리 및 CLI·서버 사용자가 별도 추측 없이 검증된 예제와 문서를 바탕으로 전 기능을 즉시 활용할 수 있도록 최종 사용 표면을 완결하기 위함이다.",
+    "affected_crates": [
+      "udpipe",
+      "udpipe-server"
+    ]
+  },
+  {
+    "id": "DQ-83",
+    "title": "CLI 서브프로세스 종단간 통합 테스트, xtask 이원 feature CI 최종 확장 및 프로젝트 공식 종결 기준",
+    "phase": "service-2",
+    "status": "확정",
+    "summary": "crates/udpipe-cli/tests/cli_integration.rs에서 실제 빌드된 udpipe 바이너리(CARGO_BIN_EXE_udpipe)를 서브프로세스로 실행해 run(stdin·다중 파일·--outfile {}·--immediate·generic_tokenizer·6종 출력), detokenize, evaluate(파일 및 '-' stdin), serve+client 루프백 종단간 연동, 오류 종료 코드(2/1 및 train 비활성 안내), 그리고 #[cfg(feature = \"train\")]에서 train(tokenizer·udpipe2·full)·convert -> run -> evaluate 전 경로를 검증한다. xtask/src/main.rs의 8단계 cargo xtask ci는 학습 feature 단계를 --features udpipe/train,udpipe-cli/train으로 확장하고, 기본 의존성 트리 격리 검증에서 ① 기본 udpipe(udpipe-train, candle-core, udpipe-server, udpipe-cli 각 0건)와 ② 기본 udpipe-cli(udpipe-train, candle-core 각 0건)를 모두 기계 검증한다. 8단계 CI 및 릴리스 테스트 2종 통과, docs/architecture.md 6개 아크·9멤버 최종 갱신, GEMINI.md 공식 종결 갱신, O-5 살아 있음 유지 및 원장 미전사분 0건 달성으로 service-2, service 아크 및 전체 프로젝트를 공식 종결한다.",
+    "rationale": "최종 사용자 실행 파일 수준의 종단간 신뢰성과 기본 추론 빌드의 의존성 격리, 그리고 6개 아크 전체의 문서·원장 정합성을 기계적으로 보증하기 위함이다.",
+    "affected_crates": [
+      "udpipe-cli",
+      "udpipe",
+      "xtask"
+    ]
   }
 ]

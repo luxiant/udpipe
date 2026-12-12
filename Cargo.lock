@@ -1552,6 +1552,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "udpipe-cli"
+version = "0.1.0"
+dependencies = [
+ "udpipe",
+ "udpipe-server",
+]
+
+[[package]]
 name = "udpipe-core"
 version = "0.1.0"
 dependencies = [
