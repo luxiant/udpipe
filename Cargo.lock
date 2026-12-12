@@ -1583,6 +1583,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "udpipe-server"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "udpipe",
+]
+
+[[package]]
 name = "udpipe-tokenizer"
 version = "0.1.0"
 dependencies = [

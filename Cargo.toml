@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/udpipe-infra", "crates/udpipe-core", "crates/udpipe-tokenizer", "crates/udpipe-neural", "crates/udpipe-train", "xtask"]
+members = [".", "crates/udpipe-infra", "crates/udpipe-core", "crates/udpipe-tokenizer", "crates/udpipe-neural", "crates/udpipe-train", "crates/udpipe-server", "xtask"]
 resolver = "3"
 
 [workspace.package]
@@ -14,6 +14,7 @@ udpipe-core = { path = "crates/udpipe-core" }
 udpipe-tokenizer = { path = "crates/udpipe-tokenizer" }
 udpipe-neural = { path = "crates/udpipe-neural" }
 udpipe-train = { path = "crates/udpipe-train" }
+udpipe-server = { path = "crates/udpipe-server" }
 candle-core = { version = "0.11", default-features = false }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }

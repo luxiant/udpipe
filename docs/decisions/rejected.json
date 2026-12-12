@@ -38,5 +38,13 @@
     "summary": ".udpipe 압축 청크 해제 및 생성을 위해 lzma-rust2, xz2, lzma-sys 같은 외부 LZMA 크레이트를 워크스페이스 의존성으로 추가하는 안을 기각한다.",
     "rationale": "xz2와 lzma-sys는 C FFI와 네이티브 라이브러리 빌드 종속성을 유발하며, 순수 Rust 외부 크레이트 역시 범용 컨테이너 기능 때문에 모듈이 무겁고 향후 유지보수 중단이나 폐기 위험을 안기 때문이다.",
     "alternative": "DQ-15에 따라 crates/udpipe-infra/src/lzma.rs에 신규 외부 크레이트 0건으로 순수 안전 Rust raw LZMA1 디코더와 호환 인코더를 직접 구현하고 원본 compressor_load.cpp 및 compressor_save.cpp와 비트 수준으로 대조 검증한다."
+  },
+  {
+    "id": "rej:async-http-stack",
+    "title": "tokio·hyper·axum·reqwest 등 대형 비동기 런타임 및 외부 HTTP 프레임워크 도입 기각",
+    "phase": "service-1",
+    "summary": "REST 서버와 클라이언트 구현을 위해 tokio, hyper, axum, actix-web, reqwest, tiny_http 같은 외부 비동기 런타임이나 HTTP 프레임워크 크레이트를 워크스페이스 의존성으로 도입하는 안을 기각한다.",
+    "rationale": "UDPipe 추론은 CPU 바운드 연산으로 비동기 런타임의 이점이 제한적인 반면, 대형 비동기 HTTP 생태계 도입 시 전이 의존성 폭증, 빌드 시간 증가, 메이저 버전 교체 및 유지보수 파손 위험이 불변식 F-2와 DQ-14의 시점 중립성 원칙에 반하기 때문이다.",
+    "alternative": "DQ-73, DQ-74, DQ-75, DQ-76에 따라 표준 라이브러리 std::net(TcpListener, TcpStream)과 유계 고정 워커 스레드풀 위에 순수 안전 Rust HTTP/1.1 서버 및 클라이언트를 직접 구현한다."
   }
 ]

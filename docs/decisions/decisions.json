@@ -848,5 +848,62 @@
     "affected_crates": [
       "udpipe-train"
     ]
+  },
+  {
+    "id": "DQ-73",
+    "title": "crates/udpipe-server 워크스페이스 편입, 단방향 의존 경계 및 신규 외부 의존성 0건 계약",
+    "phase": "service-1",
+    "status": "확정",
+    "summary": "crates/udpipe-server를 udpipe-server -> udpipe(기본 추론 전용, default = []) 단방향 계층(edition = \"2024\", [lints] workspace = true, #![deny(unsafe_code)], #![warn(missing_docs)])으로 8멤버 워크스페이스에 편입한다. 루트 [workspace.dependencies]에 신규 외부 크레이트를 0건으로 유지하며 Cargo.lock 외부 크레이트 변경 0건, 선행 5개 라이브러리 크레이트(udpipe-infra, udpipe-core, udpipe-tokenizer, udpipe-neural, udpipe-train)와 최상위 src/lib.rs의 0바이트 무변경을 원칙으로 한다. JSON 직렬화·역직렬화는 기존 승인 크레이트(serde, serde_json) 또는 udpipe::infra::json만 불변식 F-2 내부 격리 원칙에 따라 사용한다.",
+    "rationale": "DQ-14의 표준 라이브러리·순수 안전 Rust 우선 원칙과 최상위 udpipe 기본 추론 크레이트의 경량성 및 단방향 의존성 경계를 서비스 계층에서도 일관되게 유지하기 위함이다.",
+    "affected_crates": [
+      "udpipe-server",
+      "xtask"
+    ]
+  },
+  {
+    "id": "DQ-74",
+    "title": "OS 비종속 멀티스레드 모델 레지스트리(ModelRegistry) 및 서버 운영 방어(UdpipeServer) 계약",
+    "phase": "service-1",
+    "status": "확정",
+    "summary": "원본 udpipe2_server.py의 Linux 전용 SO_REUSEPORT 멀티프로세스 의존성을 제거하고, Send + Sync를 만족하는 udpipe::Model과 Pipeline을 Arc<ModelRegistry>로 공유하는 OS 비종속 std::net::TcpListener + 유계 고정 워커 스레드풀 기반 UdpipeServer를 crates/udpipe-server에 구현한다. ModelRegistry, ModelEntry, ModelSpec, ModelInfo(#[non_exhaustive])는 BTreeMap 기반으로 다중 모델의 정규 이름, 별칭 목록, 기본 모델, acknowledgements, 모델별 WEmbeddingProvider·MorphoDictionary·PredictOptions 결합을 결정론적으로 관리하며, 빈 레지스트리·중복 ID·별칭 충돌·미존재 기본 모델은 기동 전 UdpipeError::Config로 거부한다. ServerConfig, ServerLimits, ServerHandle(#[non_exhaustive])은 동적 포트 0 바인딩, 워커 수, 연결 대기열 상한(초과 시 503), 최대 요청 헤더·본문 크기 상한(초과 시 413), 소켓 읽기·쓰기 타임아웃, 그리고 우아한 종료(shutdown)를 제공한다.",
+    "rationale": "Linux 전용 소켓 옵션 종속 없이 크로스 플랫폼 환경에서 다중 모델을 안전하게 동시 서빙하고 악의적이거나 과도한 요청 부하로부터 서버 자원을 보호하기 위함이다.",
+    "affected_crates": [
+      "udpipe-server"
+    ]
+  },
+  {
+    "id": "DQ-75",
+    "title": "순수 안전 Rust HTTP/1.1 전송 계층 및 UDPipe REST 프로토콜(/models, /process) 호환 계약",
+    "phase": "service-1",
+    "status": "확정",
+    "summary": "crates/udpipe-server에 순수 안전 Rust HTTP/1.1 파서·라이터와 REST 라우터를 구현하여 GET, POST, OPTIONS(CORS preflight), HEAD 메서드와 쿼리 스트링, application/x-www-form-urlencoded, multipart/form-data 파라미터 및 Content-Length·Transfer-Encoding: chunked 요청 본문을 지원한다. GET /models와 GET|POST /process 엔드포인트는 원본 UDPipe 웹 서비스 규약(model, data, tokenizer, tagger, parser, input, output 파라미터 및 JSON 응답 구조)과 호환되도록 구현하되, 미지원 Content-Encoding 압축 요청, 비정상 UTF-8, 손상된 multipart 경계, 존재하지 않는 모델 또는 잘못된 옵션은 무음 폴백 없이 적절한 HTTP 4xx 상태 코드와 오류 응답으로 거부한다. 정확한 JSON 필드명, 파라미터 기본값, 상태 코드, CORS 헤더, 스트리밍·immediate 분기는 service-1 STOP-0 원본 실측 결과와 일치시킨다.",
+    "rationale": "기존 UDPipe REST 클라이언트 및 외부 연동 도구와의 프로토콜 호환성을 유지하면서 불변식 F-1의 손상 입력 거부 및 결정론 원칙을 충족하기 위함이다.",
+    "affected_crates": [
+      "udpipe-server"
+    ]
+  },
+  {
+    "id": "DQ-76",
+    "title": "순수 안전 Rust REST 클라이언트(UdpipeClient) 및 단독 udpipe-server 바이너리 계약",
+    "phase": "service-1",
+    "status": "확정",
+    "summary": "crates/udpipe-server/src/client.rs에 std::net::TcpStream 기반 순수 안전 Rust HTTP/1.1 클라이언트 UdpipeClient와 ClientConfig, ProcessRequest, ProcessResponse, ModelsResponse(#[non_exhaustive])를 구현한다. http:// 스킴 전용(미지원 스킴 UdpipeError::InvalidOption 거부), 연결·읽기·쓰기 타임아웃, max_response_bytes 상한, Content-Length·Transfer-Encoding: chunked·EOF 응답 수용, 미지원 Content-Encoding 거부를 강제하며, list_models(), process(), 그리고 대용량 입력을 문단·청크 단위로 분할 전송하는 메서드를 제공한다. 아울러 service-2의 통합 udpipe CLI가 라이브러리를 재사용할 수 있도록 라이브러리 API를 정본으로 두되, 서버 단독 실행을 위한 무의존성 인자 파서 기반 얇은 단독 바이너리 crates/udpipe-server/src/main.rs를 함께 제공한다. 클라이언트의 분할 경계와 바이너리 모델 스펙 인자 형식은 service-1 STOP-0 원본 실측 결과와 일치시킨다.",
+    "rationale": "외부 HTTP 클라이언트 크레이트 없이 원격 UDPipe REST 서버 조회·처리 및 서버 단독 배포 경로를 완결하고 service-2 통합 CLI의 재사용 기반을 마련하기 위함이다.",
+    "affected_crates": [
+      "udpipe-server"
+    ]
+  },
+  {
+    "id": "DQ-77",
+    "title": "루프백 동시 부하 결정론, 원본 udpipe2_client.py 교차 검증 및 xtask CI 확장 계약",
+    "phase": "service-1",
+    "status": "확정",
+    "summary": "crates/udpipe-server 통합 테스트에서 127.0.0.1:0 루프백 서버에 합성 .udpipe 토크나이저 모델과 합성 UDPipe Native Bundle v1 다중 모델을 적재하고 UdpipeClient로 /models, /process(GET·POST form·POST multipart·별칭·오류 상태 코드·우아한 종료)를 종단간 검증하며, std::thread::scope 다중 스레드 동시 요청 부하에서 모든 응답이 단일 스레드 기준 출력과 바이트 단위로 일치함을 검증한다. 또한 호스트 Python 3으로 /tmp/udpipe_service1_xcheck 전용 임시 디렉토리에서 원본 udpipe2_client.py를 실제 기동된 Rust udpipe-server에 연결해 --list_models와 문장 처리 1:1 호환을 실측 검증한 뒤 임시 디렉토리를 전량 삭제한다. xtask/src/main.rs의 8단계 cargo xtask ci는 crates/udpipe-server를 포함해 품질 게이트와 기본 udpipe 의존성 트리 격리(udpipe-train, candle-core, udpipe-server 각 0건)를 기계 검증한다.",
+    "rationale": "멀티스레드 REST 서빙의 스레드 안전성과 결정론, 원본 클라이언트와의 프로토콜 호환성, 그리고 기본 추론 크레이트의 의존성 격리를 실측으로 보증하기 위함이다.",
+    "affected_crates": [
+      "udpipe-server",
+      "xtask"
+    ]
   }
 ]

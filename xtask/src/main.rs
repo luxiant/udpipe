@@ -2,6 +2,7 @@
 // DD:DQ-2 — Implement pure-Rust decision ledger verifier and multi-stage cargo xtask ci.
 // DD:DQ-60 — Extend cargo xtask ci to verify both default inference and udpipe/train builds plus default tree isolation.
 // DD:DQ-61 — Enforce 8-stage dual-feature CI and cargo tree -p udpipe --edges normal isolation check.
+// DD:DQ-77 — Extend default udpipe dependency tree isolation check to forbid udpipe-server.
 #![deny(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -334,7 +335,7 @@ fn check_default_inference_tree(cargo: &str, root: &Path) -> ExitCode {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let mut forbidden = Vec::new();
     for line in stdout.lines() {
-        for crate_name in ["udpipe-train", "candle-core"] {
+        for crate_name in ["udpipe-train", "candle-core", "udpipe-server"] {
             if contains_tree_crate_token(line, crate_name) {
                 forbidden.push((crate_name, line.trim().to_string()));
             }
@@ -343,7 +344,7 @@ fn check_default_inference_tree(cargo: &str, root: &Path) -> ExitCode {
 
     if !forbidden.is_empty() {
         eprintln!(
-            "Default udpipe dependency tree must not contain training crates, found {} violation(s):",
+            "Default udpipe dependency tree must not contain training or server crates, found {} violation(s):",
             forbidden.len()
         );
         for (crate_name, line) in forbidden {
@@ -352,7 +353,9 @@ fn check_default_inference_tree(cargo: &str, root: &Path) -> ExitCode {
         return ExitCode::from(1);
     }
 
-    println!("Default udpipe dependency tree verified: 0 udpipe-train, 0 candle-core.");
+    println!(
+        "Default udpipe dependency tree verified: 0 udpipe-train, 0 candle-core, 0 udpipe-server."
+    );
     ExitCode::SUCCESS
 }
 

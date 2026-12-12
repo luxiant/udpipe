@@ -52,5 +52,11 @@
     "term": "MorphoDictionary",
     "phase": "neural-2",
     "definition": "체코어 PDT-C 모델 등에서 UDPipe 2 신경망 추론 직후 XPOS와 LEMMAS 로짓을 활용해 형태소 분석 후보의 중의성을 사후 해소하기 위해 형태소 분석 목록과 기본 표제어 ID를 제공하는 udpipe-neural의 Send + Sync 사전 조회 트레이트 경계이다."
+  },
+  {
+    "id": "term:model-registry",
+    "term": "ModelRegistry",
+    "phase": "service-1",
+    "definition": "crates/udpipe-server에서 다중 udpipe::Model 인스턴스의 정규 이름, 별칭 목록, 기본 모델, acknowledgements 및 모델별 추론 설정을 BTreeMap 기반으로 결정론적으로 보관하고 Arc를 통해 멀티스레드 워커에 읽기 전용 공유하는 불변 모델 레지스트리이다."
   }
 ]
