@@ -8,6 +8,7 @@
 
 // DD:DQ-14 — Mark public client configuration, encoding, request, and response types #[non_exhaustive].
 // DD:DQ-76 — Implement pure safe Rust UdpipeClient with http:// validation, encodings, and process_batched.
+// DD:DQ-78 — Default to deterministic multipart/form-data with RequestEncoding selection and split_immediate_blocks greedy process_batched without truncating oversized blocks.
 // DD:F-1 — Reject unsupported schemes, oversized responses, unsupported encodings, and zero chunk size explicitly.
 // DD:F-2 — Keep serde/serde_json strictly internal behind private DTO types.
 // DD:rej:async-http-stack — Build HTTP/1.1 client directly on std::net::TcpStream without external HTTP crates.

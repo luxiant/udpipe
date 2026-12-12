@@ -9,6 +9,7 @@
 // DD:DQ-14 — Mark public server configuration, limits, and handle types #[non_exhaustive].
 // DD:DQ-74 — Implement OS-independent TcpListener + bounded worker pool UdpipeServer with graceful shutdown.
 // DD:DQ-75 — Implement /models and /process REST endpoints, CORS, HEAD/OPTIONS, NFC billing header, and error mapping.
+// DD:DQ-78 — Enforce capability-only /models, no # generator header, default ack URL, tokenizer/generic_tokenizer routing, NFC/max_sentence_words, and /weblicht 404.
 // DD:F-1 — Reject invalid configs, malformed inputs, unsupported capabilities, and queue saturation explicitly.
 // DD:F-2 — Isolate serde/serde_json serialization strictly behind private internal DTO structs.
 // DD:rej:async-http-stack — Use std::net + std::thread bounded pool rather than async HTTP frameworks.

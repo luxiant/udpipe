@@ -905,5 +905,16 @@
       "udpipe-server",
       "xtask"
     ]
+  },
+  {
+    "id": "DQ-78",
+    "title": "service-1 STOP-0 원본 실측 사후 판정 세칙(ModelRegistry 매칭, /models·/process 프로토콜, HTTP 상태·CORS, UdpipeClient 분할, 단독 바이너리 CLI)",
+    "phase": "service-1",
+    "status": "확정",
+    "summary": "STOP-0 줄 단위 원본 실측 및 udpipe2_client.py 교차 검증을 바탕으로 crates/udpipe-server의 다섯 가지 세부 계약을 확정한다. 첫째, ModelRegistry는 명시적 정규 ID와 별칭의 빈 문자열·상호 충돌을 UdpipeError::Config로 거부하되 하이픈('-') 구분 자동 접두사는 비충돌 키에 한해 등록 순서 선착순으로 매핑하고, /process의 미지정·빈 model=\"\"은 기본 모델로 해석하며, GET /models의 default_model은 해석된 정규 ID를 반환한다. 둘째, GET /models는 각 모델의 실제 지원 능력(tokenizer, tagger, parser)만 순서대로 포함하고 acknowledgements는 생략하며, /process의 output=conllu는 # generator 3줄 헤더를 자동 삽입하지 않아 Pipeline::process와 바이트 패리티를 유지하고 acknowledgements는 기본 URL(\"http://ufal.mff.cuni.cz/udpipe/2#udpipe2_acknowledgements\") 뒤에 비어 있지 않은 모델 항목을 순서대로 포함한다. tokenizer 키가 존재하고 \"none\"이 아니면 input보다 우선해 model.new_tokenizer를 사용하며, tagger·parser는 미지정·\"none\" 비활성·\"\" 활성·그 외 비어 있지 않은 옵션 400 거부, input=generic_tokenizer는 최상위 udpipe::new_input_format -> model.annotate_batch 1회 -> new_output_format 경로 지원, 입력 data NFC 정규화·ServerLimits::max_sentence_words(기본 Some(1000))·X-Billing-Input-NFC-Len 헤더 적용, /weblicht/* 404를 강제한다. 셋째, 오류 응답은 text/plain; charset=utf-8 평문 + Access-Control-Allow-Origin: * + Connection: close로 통일하고 400/404/405(Allow 포함)/413/415/500/503 상태 코드, OPTIONS 204 CORS preflight, HEAD 본문 생략, POST 본문 키 우선 규칙을 적용한다. 넷째, UdpipeClient는 POST /process + multipart/form-data를 기본으로 RequestEncoding 3종을 지원하고, process_batched는 max_chunk_bytes == 0 거부 및 InputFormat::split_immediate_blocks 경계 탐욕 병합(단일 초과 블록 비절단 1청크 전송)을 따른다. 다섯째, 단독 udpipe-server 바이너리는 명시적 플래그 단일 정본(--bind, --threads, --default-model, --model <ids>=<path>[|<ack>], 제한·타임아웃·--wembedding-server, -h/--help, -V/--version)을 채택하고 원본 위치 인자 튜플을 거부한다.",
+    "rationale": "원본 udpipe2_server.py, udpipe_service.cpp, microrestd, udpipe2_client.py의 실측 경계와 1:1 클라이언트 호환성을 확보하면서 불변식 F-1(손상 입력 거부·결정론), DQ-5(배치당 1회 공유 인코더), 그리고 DQ-14(신규 외부 크레이트 0건·순수 안전 Rust)를 동시에 충족하기 위함이다.",
+    "affected_crates": [
+      "udpipe-server"
+    ]
   }
 ]

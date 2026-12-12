@@ -5,6 +5,7 @@
 
 // DD:DQ-73 — Enforce deny(unsafe_code) and zero new external crates in standalone udpipe-server binary.
 // DD:DQ-76 — Implement thin standalone udpipe-server binary with explicit-flag parser and unit tests.
+// DD:DQ-78 — Adopt canonical explicit flags (--bind, --threads, --default-model, --model, limits, --wembedding-server) and reject legacy positional tuples.
 // DD:F-1 — Reject positional argument tuples, unknown flags, and malformed model specs explicitly.
 
 #![deny(unsafe_code)]

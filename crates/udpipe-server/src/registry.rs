@@ -7,6 +7,7 @@
 
 // DD:DQ-14 — Mark public configuration and metadata types #[non_exhaustive].
 // DD:DQ-74 — Implement BTreeMap-backed ModelRegistry with strict config validation and deterministic alias resolution.
+// DD:DQ-78 — Enforce explicit ID/alias collision rejection, first-registered hyphen prefixes, empty model default, and resolved default_model.
 // DD:F-1 — Reject empty IDs, duplicate IDs, alias collisions, and unknown models explicitly without silent fallback.
 // DD:term:model-registry — Define the canonical immutable multithreaded ModelRegistry contract.
 

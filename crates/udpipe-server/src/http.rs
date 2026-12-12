@@ -8,6 +8,7 @@
 
 // DD:DQ-14 — Mark extensible HTTP config, request, and response types #[non_exhaustive].
 // DD:DQ-75 — Implement pure safe Rust HTTP/1.1 parser, multipart/form decoder, and response writer.
+// DD:DQ-78 — Enforce plain-text CORS error responses, 400/413/415 status mapping, multipart CTE validation, and POST-over-query precedence.
 // DD:F-1 — Reject oversized headers/bodies, unsupported encodings, malformed boundaries, and invalid UTF-8 explicitly.
 
 use std::collections::BTreeMap;
