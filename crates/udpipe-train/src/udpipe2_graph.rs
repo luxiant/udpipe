@@ -7,6 +7,7 @@
 
 // DD:DQ-62 — Implement candle-core UDPipe 2 multi-task training graph with Udpipe2Weights round-trip and < 1e-5 eval parity.
 // DD:DQ-63 — Implement SUM_BY_NONZERO_WEIGHTS multi-task loss, label smoothing, two-layer dropout, and TF 1.x deterministic init.
+// DD:DQ-67 — Enforce STOP-0 rulings on rnn_layers == 0 argmax tag embeddings, TF 1.x biases, head masking, and special-token dropout preservation.
 // DD:F-1 — Reject invalid dimensions, out-of-range gold heads, and non-finite weights explicitly without panics.
 // DD:F-2 — Keep candle_core Device, Tensor, and Var strictly crate-internal behind UdpipeError.
 

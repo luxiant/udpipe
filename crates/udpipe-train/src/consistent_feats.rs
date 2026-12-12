@@ -8,6 +8,7 @@
 // DD:DQ-14 — Mark ConsistentFeatsMode #[non_exhaustive] for forward generator modes.
 // DD:DQ-65 — Implement valrules/feats.json and corpus co-occurrence consistent_feats generators.
 // DD:DQ-66 — Parse valrules JSON solely via udpipe_infra::json::JsonValue with zero extra dependencies.
+// DD:DQ-67 — Enforce STOP-0 valrules zero/false count rules, unknown-feature retention, and empty UPOS/FEATS normalization to "_".
 // DD:F-1 — Reject malformed JSON, missing language keys, invalid FEATS syntax, and absent vocabularies explicitly.
 
 use udpipe_core::{DatasetMappings, FactorKind, PAD_TOKEN, ROOT_TOKEN, Sentence, UNK_TOKEN};

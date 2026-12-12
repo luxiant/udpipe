@@ -8,6 +8,7 @@
 // DD:DQ-14 — Mark Udpipe2TrainerConfig, Udpipe2TrainOutput, and DevMetric #[non_exhaustive].
 // DD:DQ-64 — Implement Udpipe2Trainer with one-shot WEmbeddingProvider caching, LazyAdam, piecewise LR, and Evaluator early stopping.
 // DD:DQ-65 — Integrate optional ConsistentFeatsMode table generation into training outputs and bundles.
+// DD:DQ-67 — Enforce STOP-0 rulings on LazyAdam embedding scope, min_epoch_batches >= 1, from_manifest, and output manifest sync.
 // DD:F-1 — Validate all hyperparameters, embedding dims, schedules, and non-empty corpora before training.
 // DD:F-2 — Keep candle_core types strictly internal behind UdpipeError and pure-Rust Udpipe2Weights/Udpipe2Bundle.
 
