@@ -16,6 +16,7 @@
 // DD:DQ-49 — Re-export neural-2 network, morpho disambiguation, and native bundle v1 APIs at top-level facade.
 // DD:DQ-52 — Re-export auto-detecting top-level Model and ModelLimits entry points.
 // DD:DQ-54 — Complete top-level udpipe facade with Model, ModelLimits, and Udpipe2Model.
+// DD:DQ-60 — Expose optional udpipe::train module gated behind the train feature.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
@@ -63,4 +64,10 @@ pub mod tokenizer {
 /// Pure safe Rust `f32` tensor kernels, RNN cells, MST decoder, and contextual embedding providers re-exported from `udpipe-neural`.
 pub mod neural {
     pub use udpipe_neural::*;
+}
+
+/// Pure safe Rust training infrastructure and model trainers re-exported from `udpipe-train`.
+#[cfg(feature = "train")]
+pub mod train {
+    pub use udpipe_train::*;
 }

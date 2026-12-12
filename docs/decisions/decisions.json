@@ -647,5 +647,65 @@
       "udpipe-neural",
       "udpipe"
     ]
+  },
+  {
+    "id": "DQ-56",
+    "title": "crates/udpipe-train 워크스페이스 편입, 선택적 train·GPU 패스스루 feature 격리 및 candle-core 승인 계약",
+    "phase": "training-1",
+    "status": "확정",
+    "summary": "crates/udpipe-train을 udpipe [features = [\"train\"]] -> udpipe-train -> udpipe-neural -> udpipe-tokenizer -> udpipe-core -> udpipe-infra 단방향 계층(edition = \"2024\", [lints] workspace = true, #![deny(unsafe_code)], #![warn(missing_docs)])으로 워크스페이스에 편입하고, 루트 [workspace.dependencies]에 candle-core를 신규 승인하여 udpipe-train 내부 래퍼와 UdpipeError 뒤로 완전히 격리한다. 최상위 udpipe의 기본 feature(default = [])는 udpipe-train과 candle-core에 의존하지 않는 순수 안전 Rust 추론 크레이트 상태를 유지하고, crates/udpipe-train에 cuda 및 metal 패스스루 feature를, 최상위 udpipe에 train, train-cuda, train-metal feature를 연결한다. 공개 장치 열거형 TrainDevice(#[non_exhaustive]: Cpu, Cuda(usize), Metal(usize), Auto)는 Auto에서 활성 GPU가 없을 때 CPU를 선택하되, 명시적인 Cuda(id) 또는 Metal(id) 요청이 feature 미활성이나 장치 부재로 성립하지 않으면 무음 폴백 없이 UdpipeError::Config로 거부한다. edition = \"2024\"와 호환되는 candle-core 안정 버전 및 부가 크레이트 필요 여부는 STOP-0 실측 결과에 따른다.",
+    "rationale": "추론 전용 기본 빌드의 경량성과 DQ-40 및 불변식 F-2 격리 원칙을 유지하면서 자동미분과 GPU 가속 확장 경로를 단일 학습 크레이트 안에 정합하게 수용하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-57",
+    "title": "burn·cubecl 읽기 전용 참고 기반 공통 학습 인프라 계약",
+    "phase": "training-1",
+    "status": "확정",
+    "summary": "로컬에 복제된 ../udpipe-original/burn/과 ../udpipe-original/cubecl/은 Cargo 의존성으로 편입하지 않고 읽기 전용 설계 및 알고리즘 참고 저장소로만 활용하며, candle-core에 부족한 상위 학습 인프라를 MPL-2.0 호환 순수 안전 Rust로 crates/udpipe-train 내부에 직접 구현한다. 공통 학습 계층은 device.rs(TrainDevice 해석 및 candle_core::Error -> UdpipeError 변환), rng.rs(외부 난수 크레이트 없는 결정론적 의사난수 생성기 및 Glorot·상수 f32 텐서 초기화), optim.rs(Adam·AdamW·LazyAdam 옵티마이저 및 GradClip), schedule.rs(LrSchedule: Constant, StepDecay, PiecewiseConstant, LinearDecay, CosineDecay), metrics.rs(EpochReport, EarlyStoppingConfig, TrainObserver 트레이트)로 구성하며, 확장이 열려 있는 공개 설정 및 보고 타입에는 #[non_exhaustive]를 부여한다.",
+    "rationale": "candle-core의 자동미분 위에 결정론적이고 시점 중립적인 공통 학습 루프 구성 요소를 자족적으로 확립하여 토크나이저 학습과 UDPipe 2 다중 태스크 학습이 동일한 기반을 공유하도록 하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train"
+    ]
+  },
+  {
+    "id": "DQ-58",
+    "title": "GRU 신경망 토크나이저 학습기(GruTokenizerTrainer) — 원본 학습 역학 및 candle 기반 BPTT 절충 계약",
+    "phase": "training-1",
+    "status": "확정",
+    "summary": "crates/udpipe-train/src/tokenizer_gru.rs에 GruTokenizerTrainer와 GruTokenizerTrainerConfig(#[non_exhaustive], NamedValues 파싱 지원)를 구현한다. CoNLL-U 원문 복원, 3클래스 정답 레이블(NO_SPLIT=0, END_OF_TOKEN=1, END_OF_SENTENCE=2), 문자 빈도 필터링, NFKD 및 unknown_chars 카테고리 치환 테이블 생성, segment 슬라이딩 윈도우, dim(16, 24, 64), url_email_tokenizer, allow_spaces 정책은 STOP-0에서 실측한 원본 UDPipe 1(gru_tokenizer_trainer.*, gru_tokenizer_network_trainer.h)의 학습 역학을 충실히 반영하되, 양방향 GRU 순전파·3클래스 교차 엔트로피 손실·드롭아웃·BPTT 역전파와 최적화는 candle-core 및 공통 학습 인프라로 일원화한다. 학습 완료 파라미터는 udpipe_tokenizer::GruTokenizerParams 정본 레이아웃으로 추출하고, 동일 모델에 대해 candle 평가 모드 로짓과 udpipe_tokenizer::GruTokenizer 순수 Rust 추론 로짓의 수치 패리티 및 소규모 코퍼스 토큰·문장 분리 수렴을 자동 테스트로 검증하며, 미지 옵션 키·비지원 dim·segment == 0·빈 코퍼스는 UdpipeError::InvalidOption 또는 UdpipeError::Config로 거부한다.",
+    "rationale": "원본 GRU 토크나이저의 데이터 전처리·레이블 역학과 추론 바이너리 레이아웃을 그대로 보존하면서 역전파와 옵티마이저를 candle 학습 계층으로 통합하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-59",
+    "title": "다중어 분리기 학습기(MultiwordSplitterTrainer) 및 .udpipe 섹션 1 바이너리 패키징 계약",
+    "phase": "training-1",
+    "status": "확정",
+    "summary": "crates/udpipe-train/src/multiword.rs에 원본 src/tokenizer/multiword_splitter_trainer.*의 STOP-0 실측 규칙을 반영한 순수 안전 Rust MultiwordSplitterTrainer와 MultiwordSplitterTrainerConfig(#[non_exhaustive])를 구현하여, CoNLL-U 문장의 MultiwordToken 주석에서 결정론적 BTreeMap 기반 full_rules와 version >= 2의 suffix_rules를 추출하고 udpipe_tokenizer::MultiwordSplitter::new를 통해 생성한다. 아울러 crates/udpipe-train/src/udpipe_pack.rs에 학습된 GruTokenizer(또는 GenericTokenizer·CzechTokenizer)와 선택적 MultiwordSplitter를 udpipe_infra::binary와 udpipe_infra::lzma로 .udpipe v3 컨테이너(매직 \"morphodita_parsito\", 센티넬 0x7F 0x7F, 섹션 1 LZMA1 청크, 후행 레거시 num_taggers = 0, has_parser = 0)로 직렬화하는 패키저를 구현하고, TokenizerModel::from_bytes와 최상위 Model::from_bytes 및 Pipeline으로 즉시 재적재·실행되는 왕복 검증을 강제한다.",
+    "rationale": "학습된 토크나이저와 다중어 분리기를 외부 변환 없이 기존 .udpipe 포맷과 UDPipe Native Bundle v1 내장 토크나이저 바이트로 즉시 소비할 수 있도록 종단간 호환성을 확보하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-60",
+    "title": "최상위 udpipe::train 1차 재노출, xtask 이원 feature CI 확장 및 training-1 완료·선행 실측 기준",
+    "phase": "training-1",
+    "status": "확정",
+    "summary": "최상위 udpipe 크레이트(src/lib.rs)에 #[cfg(feature = \"train\")] pub mod train 경로를 신설하여 training-1 핵심 공개 타입을 1차 재노출하고, required-features = [\"train\"]가 설정된 외부 통합 테스트 tests/train_facade.rs를 추가한다. xtask/src/main.rs의 cargo xtask ci는 기본 추론 전용 빌드(udpipe의 train feature 비활성)와 학습 활성 CPU 빌드(--features udpipe/train) 양쪽 모두에 대해 clippy -- -D warnings, test, doc을 검증하고 check-ledger가 crates/udpipe-train의 프로덕션 unsafe 및 금지 패턴 0건을 감시하도록 확장한다. 선행 4개 라이브러리 크레이트(udpipe-infra, udpipe-core, udpipe-tokenizer, udpipe-neural)는 무변경을 원칙으로 하며, STOP-0에서 udpipe2.py 학습부와 gen_consistent_feats_tables.py를 함께 선행 실측하여 후속 training-2 설계 근거를 확보한다.",
+    "rationale": "기본 추론 크레이트의 candle 무의존 상태와 학습 feature 빌드의 품질을 기계적으로 동시 보증하고, 후속 training-2 설계의 실측 근거를 사전에 확보하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe",
+      "xtask"
+    ]
   }
 ]

@@ -1,5 +1,6 @@
 // DD:DQ-1 — Enforce deny(unsafe_code) across workspace crates including xtask.
-// DD:DQ-2 — Implement pure-Rust decision ledger verifier and 5-stage cargo xtask ci.
+// DD:DQ-2 — Implement pure-Rust decision ledger verifier and multi-stage cargo xtask ci.
+// DD:DQ-60 — Extend cargo xtask ci to verify both default inference and udpipe/train builds plus default tree isolation.
 #![deny(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -216,12 +217,12 @@ fn run_ci(root: &Path) -> ExitCode {
 
     let steps: &[CiStep] = &[
         CiStep {
-            label: "1/5 cargo fmt",
+            label: "1/8 cargo fmt",
             args: &["fmt", "--all", "--", "--check"],
             envs: &[],
         },
         CiStep {
-            label: "2/5 cargo clippy",
+            label: "2/8 cargo clippy (default)",
             args: &[
                 "clippy",
                 "--workspace",
@@ -233,13 +234,43 @@ fn run_ci(root: &Path) -> ExitCode {
             envs: &[],
         },
         CiStep {
-            label: "3/5 cargo test",
+            label: "3/8 cargo clippy (udpipe/train)",
+            args: &[
+                "clippy",
+                "--workspace",
+                "--all-targets",
+                "--features",
+                "udpipe/train",
+                "--",
+                "-D",
+                "warnings",
+            ],
+            envs: &[],
+        },
+        CiStep {
+            label: "4/8 cargo test (default)",
             args: &["test", "--workspace"],
             envs: &[],
         },
         CiStep {
-            label: "4/5 cargo doc",
+            label: "5/8 cargo test (udpipe/train)",
+            args: &["test", "--workspace", "--features", "udpipe/train"],
+            envs: &[],
+        },
+        CiStep {
+            label: "6/8 cargo doc (default)",
             args: &["doc", "--workspace", "--no-deps"],
+            envs: &[("RUSTDOCFLAGS", "-D warnings")],
+        },
+        CiStep {
+            label: "7/8 cargo doc (udpipe/train)",
+            args: &[
+                "doc",
+                "--workspace",
+                "--no-deps",
+                "--features",
+                "udpipe/train",
+            ],
             envs: &[("RUSTDOCFLAGS", "-D warnings")],
         },
     ];
@@ -265,12 +296,68 @@ fn run_ci(root: &Path) -> ExitCode {
         }
     }
 
-    println!("==> [5/5 check-ledger] verifying docs/decisions and Rust sources");
-    let code = run_check_ledger(root);
-    if code == ExitCode::SUCCESS {
-        println!("==> All 5 CI stages passed.");
+    println!(
+        "==> [8/8 check-ledger & default tree isolation] verifying docs/decisions, Rust sources, and default udpipe dependencies"
+    );
+    let ledger_code = run_check_ledger(root);
+    if ledger_code != ExitCode::SUCCESS {
+        return ledger_code;
     }
-    code
+
+    let tree_code = check_default_inference_tree(&cargo, root);
+    if tree_code == ExitCode::SUCCESS {
+        println!("==> All 8 CI stages passed.");
+    }
+    tree_code
+}
+
+fn check_default_inference_tree(cargo: &str, root: &Path) -> ExitCode {
+    let args = ["tree", "-p", "udpipe", "--edges", "normal"];
+    println!("==> [8/8 cargo tree] {cargo} {}", args.join(" "));
+    let output = match Command::new(cargo).current_dir(root).args(args).output() {
+        Ok(out) => out,
+        Err(err) => {
+            eprintln!("CI step [8/8 cargo tree] failed to spawn: {err}");
+            return ExitCode::from(1);
+        }
+    };
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        eprintln!(
+            "CI step [8/8 cargo tree] failed with status {}:\n{stderr}",
+            output.status
+        );
+        return ExitCode::from(1);
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let mut forbidden = Vec::new();
+    for line in stdout.lines() {
+        for crate_name in ["udpipe-train", "candle-core"] {
+            if contains_tree_crate_token(line, crate_name) {
+                forbidden.push((crate_name, line.trim().to_string()));
+            }
+        }
+    }
+
+    if !forbidden.is_empty() {
+        eprintln!(
+            "Default udpipe dependency tree must not contain training crates, found {} violation(s):",
+            forbidden.len()
+        );
+        for (crate_name, line) in forbidden {
+            eprintln!("  forbidden '{crate_name}' in: {line}");
+        }
+        return ExitCode::from(1);
+    }
+
+    println!("Default udpipe dependency tree verified: 0 udpipe-train, 0 candle-core.");
+    ExitCode::SUCCESS
+}
+
+fn contains_tree_crate_token(line: &str, crate_name: &str) -> bool {
+    line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .any(|token| token == crate_name)
 }
 
 fn check_ledger(root: &Path) -> LedgerReport {

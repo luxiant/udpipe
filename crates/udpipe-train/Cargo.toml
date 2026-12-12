@@ -1,0 +1,21 @@
+[package]
+name = "udpipe-train"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+cuda = ["candle-core/cuda"]
+metal = ["candle-core/metal"]
+
+[dependencies]
+udpipe-infra.workspace = true
+udpipe-core.workspace = true
+udpipe-tokenizer.workspace = true
+udpipe-neural.workspace = true
+candle-core.workspace = true
+
+[lints]
+workspace = true
