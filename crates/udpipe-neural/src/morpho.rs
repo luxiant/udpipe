@@ -5,6 +5,7 @@
 //! safe Rust without porting legacy C++ `.dict` compressed automata binaries.
 
 // DD:DQ-47 — Implement MorphoAnalysis, MorphoDictionary, InMemoryMorphoDictionary, and post-processing disambiguation.
+// DD:DQ-50 — Match udpipe2.py:403-454 grouping/margin rules, czech_lemma_addinfo::lemma_id_len, and versioned JSON schema.
 // DD:O-3 — Consume optional Czech PDT-C MorphoDiTa post-processing boundary in udpipe-neural.
 // DD:term:morpho-dictionary — Define Send + Sync MorphoDictionary trait and lemma_id boundary.
 // DD:DQ-14 — Mark extensible morpho types #[non_exhaustive] and use self-describing versioned JSON.

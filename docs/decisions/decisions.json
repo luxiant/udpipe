@@ -576,5 +576,16 @@
       "udpipe-neural",
       "udpipe"
     ]
+  },
+  {
+    "id": "DQ-50",
+    "title": "neural-2 STOP-0 원본 실측 사후 판정 세칙(network 경계, morpho 중의성 해소·lemma_id, bundle v1 프레임, 선행 크레이트 무변경)",
+    "phase": "neural-2",
+    "status": "확정",
+    "summary": "STOP-0 줄 단위 원본 실측 및 Python 3.13.13 + numpy 2.4.4 교차 검증을 바탕으로 neural-2의 네 가지 세부 계약을 확정한다. 첫째, crates/udpipe-neural/src/network.rs는 manifest.tags에서 UPOS·XPOS·FEATS·LEMMAS 4종만 허용하고 중복·미지 태그 및 tags.is_empty() && rnn_layers_tagger > 0 구성을 UdpipeError::Model로 거부하며, cle_dim == 0일 때 CLE 가중치와 LEMMAS CLE 연결을 생략하고 we_dim > 0 && cle_dim > 0 && 2 * cle_dim == we_dim일 때만 WE+CLE를 합산하며 전체 input_dim == 0을 거부한다. 또한 rnn_layers == 0 && parse 모델은 UPOS·XPOS·FEATS 3종을 모두 요구하고 단독 파싱 시에도 consistent_feats 적용 전 원시 argmax로 3개 태그를 내부 평가하며, parser_layers == 0일 때 Arc dense는 0개·Deprel dense는 max(1, parser_layers) == 1개(l = 0 비잔차 [D, P])를 요구하고, consistent_feats 존재 시 UPOS·FEATS 동시 존재와 [num_upos, num_feats] 형상을 검증하며, LEMMAS 복원 실패·빈 문자열은 원형 form으로 폴백하고 PredictOptions(max_form_length 기본 64, root_constraint, override_variant, include_logits 기본 false) 및 MorphoDictionary 결합 규칙을 강제한다. 둘째, crates/udpipe-neural/src/morpho.rs는 udpipe2.py:403-454의 세부 분기(분석 0건 원예측 유지, 분석 1건 XPOS 어휘 무관 직접 채택, 분석 2건 이상 XPOS 어휘 필터링·lemma_id별 삽입 순서 보존 그룹핑·더 큰 tag_logits 갱신 시 기존 full_lemma 유지·0그룹 시 원예측 유지·다중 그룹 시 generate_lemma_rule(form, stripped_lemma, allow_copy) 및 엄격 초과 >·+ 0.5 마진)와 czech_lemma_addinfo::lemma_id_len 바이트 단위 절단 규칙을 1:1 구현하고, InMemoryMorphoDictionary는 자기 서술 JSON 스키마(format: \"udpipe-morpho-dictionary\", version: 1)를 채택한다. 셋째, crates/udpipe-neural/src/bundle.rs는 24바이트 고정 헤더(BUNDLE_MAGIC = b\"UDPIPE2\\0\" 8B, BUNDLE_FORMAT_VERSION = 1u32 LE, flags = 0u32 LE [0 외 거부], payload_checksum = u64 LE fnv1a_64)와 5개 페이로드 섹션(manifest_json, mappings_json, consistent_feats, tokenizer_bytes, 사전순 정규 f32 텐서 디렉토리), 소문자 태그명 통일(upos·xpos·feats·lemmas), 그리고 BundleLimits 기본 상한(2 GiB / 64 MiB / 256 MiB / 4,096 / 268,435,456)을 고정한다. 넷째, crates/udpipe-infra, crates/udpipe-core, crates/udpipe-tokenizer 선행 크레이트 3종은 수정하지 않고 현행 공개 시그니처(BinaryDecoder::next_bytes(8), BinaryEncoder::add_bytes 포함)를 그대로 소비한다.",
+    "rationale": "원본 udpipe2.py, udpipe2_dataset.py, czech_lemma_addinfo.h, gen_consistent_feats_tables.py의 실측 경계와 1:1 패리티를 일치시키면서 불변식 F-1(손상·비정상 구성 거부·결정론)과 DQ-14(자기 서술적 포맷 버전·하위 크레이트 안정성·신규 외부 의존성 0건)를 동시에 충족하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural"
+    ]
   }
 ]

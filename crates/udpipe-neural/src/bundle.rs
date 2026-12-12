@@ -13,6 +13,7 @@
 // DD:DQ-14 — Include magic bytes, explicit format version, #[non_exhaustive] limits, and OOM guards.
 // DD:DQ-40 — Store inference weights exclusively in canonical little-endian IEEE 754 f32.
 // DD:DQ-48 — Implement UDPipe Native Bundle v1 header, FNV-1a checksum, 5 payload sections, and canonical tensor schema.
+// DD:DQ-50 — Fix 24-byte v1 header, lowercase tag slugs, BundleLimits defaults, and unchanged prior crate usage.
 // DD:term:udpipe-bundle — Own the canonical UDPipe Native Bundle v1 format shared by inference and training.
 // DD:F-1 — Reject corrupt headers, bad checksums, unsorted/unknown/missing tensors, non-finite weights, and trailing bytes.
 

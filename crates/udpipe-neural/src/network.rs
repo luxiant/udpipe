@@ -8,6 +8,7 @@
 // DD:DQ-5 — Run shared BiRNN encoder once per batch and decode only requested AnnotationTasks heads.
 // DD:DQ-40 — Execute UDPipe 2 inference in canonical pure safe Rust f32 without external ML frameworks.
 // DD:DQ-46 — Implement Udpipe2Network, Udpipe2Weights, and sentence batch inference matching udpipe2.py.
+// DD:DQ-50 — Enforce STOP-0 tag/CLE/rnn0/parser0/consistent_feats/lemma-fallback/PredictOptions boundary rules.
 // DD:DQ-47 — Connect optional MorphoDictionary post-processing disambiguation to XPOS and LEMMAS heads.
 // DD:DQ-14 — Mark extensible weight, option, and prediction types #[non_exhaustive] with explicit constructors.
 // DD:F-1 — Validate all dimensions, vocabularies, shapes, and finite values explicitly without panics.
