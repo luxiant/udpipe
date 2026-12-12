@@ -12,6 +12,7 @@
 // DD:DQ-53 — Follow the canonical TensorFlow variable name to UDPipe Native Bundle v1 tensor mapping.
 // DD:DQ-55 — Apply the global tf.layers.dense auto-numbering order and cle_dim > 0 conditional mapping.
 // DD:DQ-68 — Implement pure safe Rust offline convert module with static pickle, gzip .npy, TF v2 checkpoint, and .npz decoders.
+// DD:DQ-72 — Enforce STOP-0 post-measurement rules for checkpoint/tokenizer auto-discovery, extra-var policy, and bundle verification.
 // DD:O-2 — Consume O-2 by delivering the official offline one-time conversion utility.
 // DD:rej:pickle-serialization — Confine inert static mappings.pickle parsing to offline conversion only.
 // DD:F-1 — Reject arbitrary code execution, corrupt checksums, missing/extra variables, bad shapes, and non-finite weights.

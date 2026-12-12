@@ -837,5 +837,16 @@
       "udpipe-train",
       "udpipe"
     ]
+  },
+  {
+    "id": "DQ-72",
+    "title": "training-3 STOP-0 원본 실측 사후 판정 세칙(선행 크레이트 무변경·to_network 검증, mappings.pickle 프로토콜 3·4 화이트리스트, TF BundleV2 체크포인트 경계, 토크나이저 자동 탐색, gzip .npy 엄격 검증)",
+    "phase": "training-3",
+    "status": "확정",
+    "summary": "STOP-0 읽기 전용 실측 및 /tmp/udpipe_training3_xcheck 교차 검증을 바탕으로 training-3의 다섯 가지 세부 계약을 확정한다. 첫째, 선행 4개 라이브러리 크레이트(crates/udpipe-infra, crates/udpipe-core, crates/udpipe-tokenizer, crates/udpipe-neural)와 Cargo.toml·crates/udpipe-train/Cargo.toml·Cargo.lock을 모두 0바이트 무변경으로 유지하며, BundlePackager와 convert의 번들 무결성 검증은 udpipe-neural 정본 공개 메서드인 Udpipe2Bundle::new, bundle.to_network(), Model::from_bytes_with_limits 경로로 수행한다. 둘째, mappings.pickle 비실행 정적 파서는 PROTO 3과 PROTO 4(FRAME, SHORT_BINUNICODE, MEMOIZE, STACK_GLOBAL, NONE 포함) 화이트리스트 옵코드를 지원하되, GLOBAL·STACK_GLOBAL은 불활성 레코드 클래스 태그((\"udpipe2_dataset\", \"UDPipe2Dataset\"), (\"__main__\", \"UDPipe2Dataset\") -> ClassTag::Dataset; (\"udpipe2_dataset\", \"_Factor\"), (\"__main__\", \"_Factor\"), (\"udpipe2_dataset\", \"UDPipe2Dataset._Factor\"), (\"__main__\", \"UDPipe2Dataset._Factor\") -> ClassTag::Factor)와 (\"builtins\", \"getattr\") 센티넬만 허용하고, REDUCE는 (BuiltinGetAttr, Tuple([ClassTag::Dataset, String(\"_Factor\")])) 단일 정적 패턴만 ClassTag::Factor로 치환하며 그 외 모든 REDUCE·미허용 심볼·INST·OBJ·EXT*·PERSID·BINPERSID·NEWOBJ_EX·상한 위반·후행 잔여 바이트는 UdpipeError::BinaryCodec으로 즉시 거부한다. 셋째, TensorFlow BundleV2 체크포인트 리더는 ConvertOptions::ignore_extra_checkpoint_vars 기본값을 true로 두어 미매핑 비추론 변수를 스킵하고 ConvertReport::skipped_checkpoint_var_count에 계수하되 false 시 즉시 거부하며, SSTable 블록 트레일러와 BundleEntryProto::crc32c(crc32c != 0)의 masked CRC32C 필수 검증, 빈 슬라이스 및 분할 TensorSliceProto의 N차원 오프셋 재조립(중복·누락·범위 이탈 거부), 그리고 checkpoint_prefix == None 시 weights.index -> checkpoint -> 유일 *.index 탐색 순서를 고정한다. 넷째, ConvertOptions에 auto_detect_tokenizer: bool(기본 true)을 두어 tokenizer_path == None && auto_detect_tokenizer일 때 *.tokenizer·*.udpipe 파일 1개만 자동 내장, 0개 미포함, 2개 이상은 임의 선택 없이 UdpipeError::Config로 거부한다. 다섯째, load_consistent_feats_gzip_npy는 RFC 1952 gzip 내부의 .npy v1~v3 2D C-order |b1(0x00/0x01 한정)만 엄격 수용하고 raw .npy를 거부하며, convert_udpipe2_npz_to_bundle은 순수 Rust RFC 1951 DEFLATE 디코더를 재사용해 ZIP_STORED(0)·ZIP_DEFLATED(8) 및 1D·2D <f4·<f2 배열을 수용한다.",
+    "rationale": "원본 UDPipe 2 배포물의 프로토콜 3 중첩 클래스 직렬화, TensorFlow BundleV2 체크포인트, gzip .npy 규약과 1:1 패리티를 일치시키면서 불변식 F-1(임의 코드 실행 차단·손상 입력 거부·결정론)과 F-2·DQ-14(신규 외부 크레이트 0건·하위 4계층 및 매니페스트 무변경)를 동시에 충족하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train"
+    ]
   }
 ]

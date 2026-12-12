@@ -7,6 +7,7 @@
 //! disallowed globals, and OOM attacks with [`UdpipeError::BinaryCodec`].
 
 // DD:DQ-68 — Parse UDPipe 2 mappings.pickle statically without arbitrary code execution.
+// DD:DQ-72 — Whitelist protocol 3 and 4 opcodes, inert Dataset/Factor class tags, and exact builtins.getattr(UDPipe2Dataset, "_Factor") REDUCE substitution.
 // DD:rej:pickle-serialization — Keep pickle strictly out of the inference runtime and inert in offline conversion.
 // DD:F-1 — Reject disallowed globals/REDUCE targets, unknown opcodes, limit overflows, and trailing bytes explicitly.
 

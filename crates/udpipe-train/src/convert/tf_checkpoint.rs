@@ -4,6 +4,7 @@
 
 // DD:DQ-68 — Read TensorFlow BundleV2 checkpoints (.index/.data-*) in pure safe Rust with zero external crates.
 // DD:DQ-71 — Maintain zero new external crates and strict deny(unsafe_code) across training-3.
+// DD:DQ-72 — Enforce SSTable and BundleEntryProto masked CRC32C checks, N-D TensorSliceProto reassembly, and checkpoint prefix discovery order.
 // DD:F-1 — Verify SSTable magic, masked CRC32C, protobuf wire framing, slice coverage, bounds, and finite f32 values.
 
 use std::collections::{BTreeMap, BTreeSet};

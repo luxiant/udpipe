@@ -54,7 +54,7 @@ flowchart TD
 | `crates/udpipe-core` | `udpipe-core` | 2계층 핵심 도메인·입출력·파이프라인·데이터셋·평가 크레이트입니다. `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않고 7개 모듈로 완결됩니다(`DQ-20`~`DQ-29`, `DQ-41`·`DQ-45` 릴리스 빌드 수정). |
 | `crates/udpipe-tokenizer` | `udpipe-tokenizer` | 3계층 토큰화·문장 분리·다중어 분리·`.udpipe` 토크나이저 백엔드·디토크나이저 크레이트입니다. `udpipe-core`와 `udpipe-infra`만 참조하며 외부 크레이트 직접 의존 0건을 유지한 채 9개 공개 모듈과 내부 공유 `url_detector`로 완결됩니다(`DQ-30`~`DQ-39`). |
 | `crates/udpipe-neural` | `udpipe-neural` | 4계층 순수 안전 Rust `f32` 신경망 추론 코어·MST 디코더·컨텍스트 임베딩 공급자·사후 형태소 중의성 해소·UDPipe 2 추론 엔진·네이티브 번들 v1·통합 `Model`/`Udpipe2Model` 크레이트입니다. 워크스페이스 내부 크레이트(`udpipe-tokenizer`, `udpipe-core`, `udpipe-infra`)와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트 0건으로 9개 공개 모듈(`tensor`, `ops`, `rnn`, `mst`, `wembedding`, `morpho`, `network`, `bundle`, `model`)을 완결했습니다(`DQ-40`~`DQ-55`, `O-3` 소비 닫힘, `neural` 아크 공식 종결). |
-| `crates/udpipe-train` | `udpipe-train` | 5계층 학습 크레이트입니다. 루트 `[workspace.dependencies]`에 신규 승인된 `candle-core = { version = "0.11", default-features = false }` 단일 외부 크레이트를 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리하고(`F-2`, `DQ-56`), `cuda`·`metal` 패스스루 feature를 제공합니다. `training-1`에서 공통 학습 인프라·GRU/MWT 학습·`.udpipe` 패키징 8개 공개 모듈(`device`, `rng`, `optim`, `schedule`, `metrics`, `tokenizer_gru`, `multiword`, `udpipe_pack`, `DQ-56`~`DQ-61`)을, `training-2`에서 내부 `udpipe2_graph`와 공개 `consistent_feats`·`udpipe2_trainer`(`DQ-62`~`DQ-67`)를, 그리고 `training-3`에서 신규 외부 의존성 0건의 정식 번들 패키저 `bundle_pack`과 순수 안전 Rust 오프라인 1회 변환 모듈 `convert`(`DQ-68`~`DQ-71`, `O-2` 소비 닫힘)를 완성해 `training` 아크의 모든 학습·패키징·변환 표면을 완결했습니다. |
+| `crates/udpipe-train` | `udpipe-train` | 5계층 학습 크레이트입니다. 루트 `[workspace.dependencies]`에 신규 승인된 `candle-core = { version = "0.11", default-features = false }` 단일 외부 크레이트를 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리하고(`F-2`, `DQ-56`), `cuda`·`metal` 패스스루 feature를 제공합니다. `training-1`에서 공통 학습 인프라·GRU/MWT 학습·`.udpipe` 패키징 8개 공개 모듈(`device`, `rng`, `optim`, `schedule`, `metrics`, `tokenizer_gru`, `multiword`, `udpipe_pack`, `DQ-56`~`DQ-61`)을, `training-2`에서 내부 `udpipe2_graph`와 공개 `consistent_feats`·`udpipe2_trainer`(`DQ-62`~`DQ-67`)를, 그리고 `training-3`에서 신규 외부 의존성 0건의 정식 번들 패키저 `bundle_pack`과 순수 안전 Rust 오프라인 1회 변환 모듈 `convert`(`DQ-68`~`DQ-72`, `O-2` 소비 닫힘)를 완성해 `training` 아크를 공식 종결했습니다(`DQ-56`~`DQ-72`). |
 | `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`), 기본 `udpipe` 의존성 트리 격리 검증(`cargo tree -p udpipe --edges normal`), 그리고 기본/`udpipe/train` 이원 feature 8단계 통합 CI(`cargo xtask ci`)를 집행합니다(`DQ-2`, `DQ-60`, `DQ-61`). |
 
 ---
@@ -71,7 +71,7 @@ flowchart TD
 | 기각 ID | 기각 대상 | 핵심 사유 및 채택 대안 |
 |---|---|---|
 | `rej:udpipe1-tagger-parser` | UDPipe 1 MorphoDiTa 태거 및 Parsito 전이 파서 포팅 | UDPipe 2 신경망과 구조가 상이해 중복 부채가 과도하므로 UDPipe 2로 일원화하고 `.udpipe`에서는 섹션 1만 추출합니다(`DQ-4`, `DQ-17`). |
-| `rej:pickle-serialization` | Rust 런타임 내 Python `pickle` 역직렬화 | `DQ-8`, `DQ-48`, `DQ-68` 및 `O-2`(소비 닫힘)에 따라 추론 런타임(`udpipe-neural`, `Model::load`)은 `pickle`을 배제한 무의존성 `UDPipe Native Bundle` v1만 적재하고, `crates/udpipe-train`의 오프라인 1회 변환 모듈(`convert`)이 임의 코드 실행 옵코드를 거부하는 비실행 정적 프로토콜 3·4 데이터 부분집합 파서로 기존 `mappings.pickle`을 네이티브 번들로 1회 변환합니다. |
+| `rej:pickle-serialization` | Rust 런타임 내 Python `pickle` 역직렬화 | `DQ-8`, `DQ-48`, `DQ-68`, `DQ-72` 및 `O-2`(소비 닫힘)에 따라 추론 런타임(`udpipe-neural`, `Model::load`)은 `pickle`을 배제한 무의존성 `UDPipe Native Bundle` v1만 적재하고, `crates/udpipe-train`의 오프라인 1회 변환 모듈(`convert`)이 임의 코드 실행 옵코드를 거부하는 비실행 정적 프로토콜 3·4 데이터 부분집합 파서로 기존 `mappings.pickle`을 네이티브 번들로 1회 변환합니다. |
 | `rej:heavy-ml-frameworks` | `candle`·`burn`·`ort`·`safetensors` 등 대형 외부 ML 프레임워크 코어 기본 도입 | 추론 코어(`udpipe-neural`)는 신규 외부 크레이트 0건의 순수 안전 Rust `f32` 텐서·연산 계층을 구축하고 컨텍스트 임베딩은 `WEmbeddingProvider` 뒤로 격리하며, 자동미분이 필요한 후속 `training` 아크(`udpipe-train`)에서만 선택적 `train` feature 뒤로 `candle`을 불변식 `F-2` 내부 격리해 도입합니다(`DQ-40`). |
 | `rej:swig-c-api-surface` | C++ 원시 시그니처 및 SWIG 아웃 파라미터 직역 | 실제 사용자층은 Python 표면을 사용하며 아웃 파라미터는 불변식 `F-1`과 충돌하므로 `UdpipeResult<T>`와 `snake_case`로 정렬합니다(`DQ-6`, `DQ-9`). |
 | `rej:external-lzma-crates` | `lzma-rust2`·`xz2`·`lzma-sys` 외부 LZMA 크레이트 도입 | C FFI 빌드 종속성과 외부 유지보수 리스크를 배제하기 위해 순수 안전 Rust raw LZMA1 디코더·인코더를 직접 구현합니다(`DQ-15`). |
@@ -152,9 +152,9 @@ flowchart TD
 
 ---
 
-## 8. `udpipe-train` 모듈 아키텍처 (`training-1` · `training-2` 공식 종결 · `training-3` 구현 완료)
+## 8. `udpipe-train` 모듈 아키텍처 (`training-1` · `training-2` · `training-3` 공식 종결)
 
-`crates/udpipe-train`은 5계층 학습 크레이트(`udpipe [features = ["train"]] -> udpipe-train -> udpipe-neural -> udpipe-tokenizer -> udpipe-core -> udpipe-infra`)입니다. 루트 `[workspace.dependencies]`의 기존 5종 외부 크레이트 외에 자동미분용 단일 외부 크레이트 **`candle-core = { version = "0.11", default-features = false }`**(실측 해결 버전 `0.11.1`, `candle-nn` 미도입)만 신규 승인하여 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리합니다(`F-2`, `DQ-56`, `DQ-61`). 로컬 `../udpipe-original/burn/` 및 `cubecl/`은 Cargo 의존성으로 편입하지 않고 설계·알고리즘 참고 저장소로만 활용했습니다(`DQ-57`).
+`crates/udpipe-train`은 5계층 학습 크레이트(`udpipe [features = ["train"]] -> udpipe-train -> udpipe-neural -> udpipe-tokenizer -> udpipe-core -> udpipe-infra`)이며 `DQ-56`~`DQ-72` 구현으로 `training` 아크를 공식 종결했습니다. 루트 `[workspace.dependencies]`의 기존 5종 외부 크레이트 외에 자동미분용 단일 외부 크레이트 **`candle-core = { version = "0.11", default-features = false }`**(실측 해결 버전 `0.11.1`, `candle-nn` 미도입)만 신규 승인하여 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리합니다(`F-2`, `DQ-56`, `DQ-61`). 로컬 `../udpipe-original/burn/` 및 `cubecl/`은 Cargo 의존성으로 편입하지 않고 설계·알고리즘 참고 저장소로만 활용했습니다(`DQ-57`).
 
 | 모듈 | 상태 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
 |---|---|---|---|
@@ -169,8 +169,8 @@ flowchart TD
 | `udpipe2_graph` (내부) | `training-2` 완료 | 내부 `Udpipe2Graph`, `ForwardOutputs`, `ForwardTrainOptions`, `pack_batch_contextual_embeddings` | `candle-core` 저수준 연산만으로 `crates/udpipe-neural/src/network.rs` 정본 수식을 1:1 재현합니다. TF 1.x 기본 결정론적 초기화(GRU `gates_bias = 1.0`, Biaffine 6종 `0.0`), `rnn_layers == 0` 예측 태그 임베딩 자연 stop-gradient, `SUM_BY_NONZERO_WEIGHTS` 다중 태스크 손실과 `label_smoothing`, `head < 0` 마스킹 및 `head > len` 거부, 2계층 드롭아웃(내부 10개 지점 및 특수 토큰 보존 `word_dropout`/`char_dropout`), 그리고 `Udpipe2Weights` 양방향 변환과 3종 아키텍처 로짓 패리티(`< 1e-5`)를 제공합니다(`DQ-62`, `DQ-63`, `DQ-67`). |
 | `consistent_feats` | `training-2` 완료 | `ConsistentFeatsMode` (`#[non_exhaustive]`: `None`, `FromCorpus`, `FromValrulesJson`), `consistent_feats_from_valrules_json`, `consistent_feats_from_sentences` | `udpipe_infra::json::JsonValue`만으로 UD `valrules/feats.json`을 파싱해 `scripts/gen_consistent_feats_tables.py`와 1:1 일치하는 `[num_upos, num_feats]` 호환 행렬을 생성하고, 외부 규칙 파일이 없는 환경에서는 학습 코퍼스 `(UPOS, FEATS)` 공출현 행렬을 생성합니다. 특수 토큰 4종(`"<pad>"`, `"<unk>"`, `"<root>"`, `"_"`)은 전 UPOS 허용으로 유지하며 손상 JSON·누락 언어·비정상 `FEATS`를 명시 거부합니다(`DQ-65`, `DQ-66`, `DQ-67`). |
 | `udpipe2_trainer` | `training-2` 완료 | `Udpipe2Trainer`, `Udpipe2TrainerConfig` (`#[non_exhaustive]`), `Udpipe2TrainOutput` (`#[non_exhaustive]`), `DevMetric` (`#[non_exhaustive]`) | `WEmbeddingProvider`를 학습·개발 코퍼스당 1회만 호출해 문장 인덱스별로 캐싱하고(`PrecomputedProvider` 개발 평가 재주입), `LazyAdam`(임베딩 테이블 한정 희소 갱신)·`GradClip::GlobalNorm`·`LrSchedule::parse_piecewise`·`min_epoch_batches` 반복 규칙으로 학습합니다. 매 에포크 `Udpipe2Network` 추론과 `Evaluator::evaluate_sentences_with_options`로 `EarlyStopper` 및 최고 가중치 보존을 수행하며, 출력 `Udpipe2TrainOutput::to_bundle`으로 `UDPipe Native Bundle` v1을 즉시 생성합니다(`DQ-64`, `DQ-66`, `DQ-67`). |
-| `bundle_pack` | `training-3` 완료 | `TokenizerTrainPlan` (`#[non_exhaustive]`), `FullTrainConfig` (`#[non_exhaustive]`), `FullTrainOutput` (`#[non_exhaustive]`), `BundlePackager` (`#[non_exhaustive]`), `train_and_package_bundle` | `training-1`의 GRU 토크나이저·다중어 분리기 학습 및 `.udpipe` v3 패키징과 `training-2`의 UDPipe 2 다중 태스크 학습 및 `consistent_feats` 생성을 하나의 선언적 파이프라인으로 통합합니다. 내장 `.udpipe` 검증, `consistent_feats` 차원 검증, `Udpipe2Bundle::new` + `bundle.to_network()` + `Model::from_bytes_with_limits` 재적재 검증 후 바이트 또는 파일로 출력합니다(`DQ-69`, `DQ-71`, `O-2`). |
-| `convert` | `training-3` 완료 | `ConvertLimits`, `ConvertOptions`, `ConvertReport` (`#[non_exhaustive]`), `convert_udpipe2_dir_to_bundle`, `convert_udpipe2_dir_to_file`, `convert_udpipe2_npz_to_bundle`, `parse_mappings_pickle_bytes`, `load_tf_v2_checkpoint`, `load_consistent_feats_gzip_npy` | 신규 외부 크레이트 0건의 순수 안전 Rust(`#![deny(unsafe_code)]`)로 기존 UDPipe 2 배포물을 `UDPipe Native Bundle` v1으로 1회 변환해 이연 항목 `O-2`를 최종 소비했습니다. 비실행 정적 프로토콜 3·4 `mappings.pickle` 화이트리스트 파서, RFC 1952 gzip + RFC 1951 DEFLATE + `.npy` 2D `|b1` 리더, `ZIP_STORED`/`ZIP_DEFLATED` `<f4`/`<f2` `.npz` 변환기, 그리고 LevelDB SSTable(비압축·Snappy·masked CRC32C)·최소 protobuf `BundleHeaderProto`/`BundleEntryProto`(다중 샤드 및 분할 슬라이스 재조립)·정본 TF 변수명 매핑 기반 TensorFlow BundleV2 체크포인트 리더를 포함합니다(`DQ-68`, `DQ-70`, `DQ-71`, `O-2`, `rej:pickle-serialization`). |
+| `bundle_pack` | `training-3` 완료 | `TokenizerTrainPlan` (`#[non_exhaustive]`), `FullTrainConfig` (`#[non_exhaustive]`), `FullTrainOutput` (`#[non_exhaustive]`), `BundlePackager` (`#[non_exhaustive]`), `train_and_package_bundle` | `training-1`의 GRU 토크나이저·다중어 분리기 학습 및 `.udpipe` v3 패키징과 `training-2`의 UDPipe 2 다중 태스크 학습 및 `consistent_feats` 생성을 하나의 선언적 파이프라인으로 통합합니다. 내장 `.udpipe` 검증, `consistent_feats` 차원 검증, `Udpipe2Bundle::new` + `bundle.to_network()` + `Model::from_bytes_with_limits` 재적재 검증 후 바이트 또는 파일로 출력합니다(`DQ-69`, `DQ-71`, `DQ-72`, `O-2`). |
+| `convert` | `training-3` 완료 | `ConvertLimits`, `ConvertOptions`, `ConvertReport` (`#[non_exhaustive]`), `convert_udpipe2_dir_to_bundle`, `convert_udpipe2_dir_to_file`, `convert_udpipe2_npz_to_bundle`, `parse_mappings_pickle_bytes`, `load_tf_v2_checkpoint`, `load_consistent_feats_gzip_npy` | 신규 외부 크레이트 0건의 순수 안전 Rust(`#![deny(unsafe_code)]`)로 기존 UDPipe 2 배포물을 `UDPipe Native Bundle` v1으로 1회 변환해 이연 항목 `O-2`를 최종 소비했습니다. 비실행 정적 프로토콜 3·4 `mappings.pickle` 화이트리스트 파서, RFC 1952 gzip + RFC 1951 DEFLATE + `.npy` 2D `|b1` 리더, `ZIP_STORED`/`ZIP_DEFLATED` `<f4`/`<f2` `.npz` 변환기, 그리고 LevelDB SSTable(비압축·Snappy·masked CRC32C)·최소 protobuf `BundleHeaderProto`/`BundleEntryProto`(다중 샤드 및 분할 슬라이스 재조립)·정본 TF 변수명 매핑 기반 TensorFlow BundleV2 체크포인트 리더를 포함합니다(`DQ-68`, `DQ-70`, `DQ-71`, `DQ-72`, `O-2`, `rej:pickle-serialization`). |
 
 ---
 
@@ -187,7 +187,7 @@ flowchart TD
 
 ### 원본 `udpipe2.py` 아티팩트 대 `UDPipe Native Bundle` v1 정본 매핑 (`DQ-53`, `O-2`)
 
-원본 `udpipe2.py::construct()`(`tf.compat.v1` 그래프 모드, `tf.train.Saver`가 236줄에서 옵티마이저 변수 선언 이전에 생성되어 추론 변수만 저장)의 TensorFlow 체크포인트 변수명, `udpipe2_dataset.py`의 프로토콜 3 `mappings.pickle`, 그리고 gzip 압축 `.npy` `consistent_feats.table`은 다음 정본 규칙에 따라 `UDPipe Native Bundle` v1으로 1:1 매핑합니다. `training-3`에서 구현한 `crates/udpipe-train/src/convert/` 오프라인 1회 변환 모듈(`DQ-68`, `DQ-70`, `O-2` 소비 닫힘)은 이 매핑을 단일 정본으로 따릅니다.
+원본 `udpipe2.py::construct()`(`tf.compat.v1` 그래프 모드, `tf.train.Saver`가 236줄에서 옵티마이저 변수 선언 이전에 생성되어 추론 변수만 저장)의 TensorFlow 체크포인트 변수명, `udpipe2_dataset.py`의 프로토콜 3 `mappings.pickle`, 그리고 gzip 압축 `.npy` `consistent_feats.table`은 다음 정본 규칙에 따라 `UDPipe Native Bundle` v1으로 1:1 매핑합니다. `training-3`에서 구현한 `crates/udpipe-train/src/convert/` 오프라인 1회 변환 모듈(`DQ-68`, `DQ-70`, `DQ-72`, `O-2` 소비 닫힘)은 이 매핑을 단일 정본으로 따릅니다.
 
 1. **`tf.layers.dense` 전역 자동 번호 부여 규칙 (`udpipe2.py:145-218`)**:
    - `construct()` 안의 모든 `tf.layers.dense(...)` 호출은 `name` 인자를 생략하므로 루트 그래프 스코프에서 단일 카운터 `d = 0, 1, 2, ...`가 증가하며 `dense_scope(0) = "dense"`, `dense_scope(d) = "dense_{d}"` (`d >= 1`) 스코프를 생성합니다.
@@ -223,7 +223,7 @@ flowchart TD
 
 ### 결정 원장과 이원 feature 8단계 `cargo xtask ci`
 
-- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`), 설계 결정(`decisions.json`), 조건부 이연(`deferred.json`), 기각 설계안(`rejected.json`), 도메인 용어(`glossary.json`)의 5종 JSON 레지스터(총 92건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
+- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`), 설계 결정(`decisions.json`), 조건부 이연(`deferred.json`), 기각 설계안(`rejected.json`), 도메인 용어(`glossary.json`)의 5종 JSON 레지스터(총 93건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
 - **이원 feature 8단계 자동 검증 (`cargo xtask ci`, `DQ-2`, `DQ-60`, `DQ-61`)**:
   1. `cargo fmt --all -- --check`: 전역 코드 서식 일관성을 검사합니다.
   2. `cargo clippy --workspace --all-targets -- -D warnings`: 기본 추론 빌드 프로필에서 모든 타깃 경고를 오류로 차단합니다.
@@ -239,7 +239,7 @@ flowchart TD
 | 이연 ID | 상태 | 대상 영역 및 소비 시점 |
 |---|---|---|
 | `O-1` | **닫힘 (`소비`)** | `.udpipe` 바이너리 컨테이너 코덱, 순수 안전 Rust raw LZMA1, 모델 버전 헤더 및 레거시 섹션 안전 스킵 구현. `infra-2`에서 `DQ-15`, `DQ-16`, `DQ-17` 구현으로 소비되어 닫혔습니다. |
-| `O-2` | **닫힘 (`소비`)** | UDPipe 2 네이티브 번들 포맷 사양 및 오프라인 1회 변환 도구. `neural-2`의 `DQ-48`(`UDPipe Native Bundle` v1 포맷), `neural-3`의 `DQ-53`·`DQ-55`(정본 매핑 확정), 그리고 `training-3`의 `DQ-68`·`DQ-69`(순수 안전 Rust `convert` 오프라인 변환 모듈 및 `bundle_pack` 정식 패키저) 구현으로 소비되어 닫혔습니다. |
+| `O-2` | **닫힘 (`소비`)** | UDPipe 2 네이티브 번들 포맷 사양 및 오프라인 1회 변환 도구. `neural-2`의 `DQ-48`(`UDPipe Native Bundle` v1 포맷), `neural-3`의 `DQ-53`·`DQ-55`(정본 매핑 확정), 그리고 `training-3`의 `DQ-68`·`DQ-69`·`DQ-72`(순수 안전 Rust `convert` 오프라인 변환 모듈 및 `bundle_pack` 정식 패키저) 구현으로 소비되어 닫혔습니다. |
 | `O-3` | **닫힘 (`소비`)** | 체코어 PDT-C 모델용 선택적 MorphoDiTa 형태소 사전 사후 중의성 해소 경계. `neural-2`에서 `DQ-47`(`MorphoDictionary` 트레이트, `InMemoryMorphoDictionary`, 사후 중의성 해소 엔진) 구현으로 소비되어 닫혔습니다. |
 | `O-4` | **닫힘 (`철회`)** | 별도 사후 저정밀도 경량화 및 실행 프로파일 도입 항목은 `neural-1`에서 `DQ-40`(순수 안전 Rust `f32` 단일 정본화)으로 프로젝트 범위에서 제외하여 철회 닫힘으로 처분되었습니다. |
 | `O-5` | 살아 있음 | 코어 외부의 선택적 로컬 Transformer `WEmbeddingProvider` 크레이트 확장 (`service` 아크 종결 이후 발화 예정). |

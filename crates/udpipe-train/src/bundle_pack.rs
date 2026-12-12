@@ -7,6 +7,7 @@
 
 // DD:DQ-14 — Mark TokenizerTrainPlan, FullTrainConfig, FullTrainOutput, and BundlePackager #[non_exhaustive].
 // DD:DQ-69 — Implement BundlePackager, FullTrainConfig, FullTrainOutput, and train_and_package_bundle.
+// DD:DQ-72 — Keep lower four crates unchanged and verify bundle integrity via Udpipe2Bundle::new, to_network, and Model::from_bytes_with_limits.
 // DD:O-2 — Complete native UDPipe Native Bundle v1 packaging and verification flow.
 // DD:F-1 — Validate embedded .udpipe bytes, consistent_feats dimensions, network shapes, and bundle reload integrity.
 

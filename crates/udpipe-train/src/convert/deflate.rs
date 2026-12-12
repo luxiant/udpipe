@@ -5,6 +5,7 @@
 
 // DD:DQ-68 — Implement pure safe Rust RFC 1952 gzip, RFC 1951 DEFLATE, and ZIP decoders with zero new external crates.
 // DD:DQ-71 — Maintain zero new external crates and strict deny(unsafe_code) across training-3.
+// DD:DQ-72 — Require strict RFC 1952 gzip framing and reuse pure-Rust DEFLATE for ZIP_STORED and ZIP_DEFLATED .npz entries.
 // DD:F-1 — Reject corrupt headers, invalid Huffman codes, CRC32 mismatches, and OOM limit violations explicitly.
 
 use std::collections::BTreeMap;
