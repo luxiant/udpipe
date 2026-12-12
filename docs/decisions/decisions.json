@@ -635,5 +635,17 @@
       "udpipe-neural",
       "udpipe"
     ]
+  },
+  {
+    "id": "DQ-55",
+    "title": "neural-3 STOP-0 원본 실측 사후 판정 세칙(Udpipe2Model 옵션·편의 메서드, ModelLimits·TokenizerOnly, TF 변수명 정본 매핑, 선행 크레이트 무변경)",
+    "phase": "neural-3",
+    "status": "확정",
+    "summary": "STOP-0 줄 단위 원본 실측 및 오프라인 변환·종단간 교차 검증을 바탕으로 neural-3의 네 가지 세부 계약을 확정한다. 첫째, crates/udpipe-neural/src/model.rs의 Udpipe2Model은 원본 udpipe2_server.py와 불변식 F-1에 따라 AnnotatorOptions의 tagger·parser NamedValues가 빈 상태(\"\" / Pipeline::DEFAULT / Model::DEFAULT)일 때만 허용하고 레거시 Parsito beam_search를 포함한 모든 미지·비어 있지 않은 키를 UdpipeError::InvalidOption으로 거부하며 추론 제어는 PredictOptions로 일원화한다. 편의 메서드 tag(&self, &mut Sentence, &str)(AnnotationTasks::TAG_AND_LEMMA)와 parse(&self, &mut Sentence, &str)(AnnotationTasks::PARSE)도 NamedValues::parse로 동일하게 빈 옵션을 검증하고, annotate는 AnnotatorOptions::default()로 위임하며, with_morpho_dictionary는 호출 시점에 XPOS·LEMMAS 헤드 동시 보유를 조기 검증해 누락 시 UdpipeError::Model을 반환하고, Model은 ufal.udpipe.Model 연속성 상수 4종(DEFAULT, TOKENIZER_NORMALIZED_SPACES, TOKENIZER_PRESEGMENTED, TOKENIZER_RANGES)을 공개한다. 둘째, #[non_exhaustive] ModelLimits는 현행 선행 크레이트 제한 타입인 bundle(BundleLimits), binary(BinaryLimits), lzma(LzmaLimits) 3개 필드를 보유하고 Model::load_with_limits 및 from_bytes_with_limits가 UDPipe Native Bundle v1의 내장 .udpipe 토크나이저 바이트 디코딩 시 limits.binary와 limits.lzma를 함께 전파하며, TokenizerOnly 상태의 Model은 !tasks.is_empty() 주석 요청에 UdpipeError::Model을 반환하고 tasks.is_empty()일 때만 옵션 검증 후 Ok(())를 반환한다. 셋째, 원본 udpipe2.py::construct()의 전역 tf.layers.dense 자동 번호 부여(dense -> dense_1 -> ...의 manifest.tags -> head_deps -> head_roots -> deprel_deps -> deprel_roots 순서), CLE BiGRU 기본 스코프 bidirectional_rnn 대 명시 스코프 word-level-rnn-*, parser_layers == 0의 Deprel l = 0 1층 유지, mappings.pickle 프로토콜 3, 그리고 gzip .npy consistent_feats.table을 UDPipe Native Bundle v1으로 대응시키는 전수 매핑 표를 docs/architecture.md 정본으로 확정한다. 넷째, crates/udpipe-infra, crates/udpipe-core, crates/udpipe-tokenizer 선행 크레이트 3종과 루트 Cargo.toml·Cargo.lock은 무변경으로 유지한다.",
+    "rationale": "원본 ufal.udpipe Model 표면과 udpipe2.py 체크포인트·서버 규약의 실측 경계를 1:1로 일치시키면서 불변식 F-1(미지 옵션·손상 입력 거부·결정론), DQ-14(하위 크레이트 안정성·신규 외부 의존성 0건), 그리고 후속 training 아크의 O-2 정식 변환 도구 구현 근거를 함께 확정하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
   }
 ]

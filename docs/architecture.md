@@ -52,7 +52,7 @@ flowchart TD
 | `crates/udpipe-infra` | `udpipe-infra` | 1계층 기반 인프라 크레이트입니다. 상위 도메인(문장, 토크나이저, 신경망)에 전혀 의존하지 않으며 8개 모듈로 완결됩니다. |
 | `crates/udpipe-core` | `udpipe-core` | 2계층 핵심 도메인·입출력·파이프라인·데이터셋·평가 크레이트입니다. `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않고 7개 모듈로 완결됩니다(`DQ-20`~`DQ-29`, `DQ-41`·`DQ-45` 릴리스 빌드 수정). |
 | `crates/udpipe-tokenizer` | `udpipe-tokenizer` | 3계층 토큰화·문장 분리·다중어 분리·`.udpipe` 토크나이저 백엔드·디토크나이저 크레이트입니다. `udpipe-core`와 `udpipe-infra`만 참조하며 외부 크레이트 직접 의존 0건을 유지한 채 9개 공개 모듈과 내부 공유 `url_detector`로 완결됩니다(`DQ-30`~`DQ-39`). |
-| `crates/udpipe-neural` | `udpipe-neural` | 4계층 순수 안전 Rust `f32` 신경망 추론 코어·MST 디코더·컨텍스트 임베딩 공급자·사후 형태소 중의성 해소·UDPipe 2 추론 엔진·네이티브 번들 v1·통합 `Model`/`Udpipe2Model` 크레이트입니다. 워크스페이스 내부 크레이트(`udpipe-tokenizer`, `udpipe-core`, `udpipe-infra`)와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트 0건으로 9개 공개 모듈(`tensor`, `ops`, `rnn`, `mst`, `wembedding`, `morpho`, `network`, `bundle`, `model`)을 완결했습니다(`DQ-40`~`DQ-54`, `O-3` 소비 닫힘). |
+| `crates/udpipe-neural` | `udpipe-neural` | 4계층 순수 안전 Rust `f32` 신경망 추론 코어·MST 디코더·컨텍스트 임베딩 공급자·사후 형태소 중의성 해소·UDPipe 2 추론 엔진·네이티브 번들 v1·통합 `Model`/`Udpipe2Model` 크레이트입니다. 워크스페이스 내부 크레이트(`udpipe-tokenizer`, `udpipe-core`, `udpipe-infra`)와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트 0건으로 9개 공개 모듈(`tensor`, `ops`, `rnn`, `mst`, `wembedding`, `morpho`, `network`, `bundle`, `model`)을 완결했습니다(`DQ-40`~`DQ-55`, `O-3` 소비 닫힘, `neural` 아크 공식 종결). |
 | `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`)와 5단계 통합 CI(`cargo xtask ci`)를 집행합니다. |
 
 ---
@@ -132,9 +132,9 @@ flowchart TD
 
 ---
 
-## 7. `udpipe-neural` 모듈 아키텍처 (`neural-1` · `neural-2` · `neural-3` 구현 완료)
+## 7. `udpipe-neural` 모듈 아키텍처 (`neural-1` · `neural-2` · `neural-3` 공식 종결)
 
-`crates/udpipe-neural`은 `udpipe-tokenizer`, `udpipe-core`, `udpipe-infra` 위에 구축되는 4계층 크레이트이며 신규 외부 크레이트를 추가하지 않고 9개 공개 모듈로 완결했습니다(`DQ-40`~`DQ-54`). 추론 코어는 외부 머신러닝 프레임워크 없이 순수 안전 Rust(`#![deny(unsafe_code)]`) `f32` 단일 정본으로 완결하며, 자동미분과 역전파가 필요한 후속 `training` 아크(`crates/udpipe-train`)에서만 최상위 `udpipe` 크레이트의 선택적 `train` feature 뒤로 `candle`을 불변식 `F-2` 내부 격리해 도입합니다(`DQ-40`).
+`crates/udpipe-neural`은 `udpipe-tokenizer`, `udpipe-core`, `udpipe-infra` 위에 구축되는 4계층 크레이트이며 신규 외부 크레이트를 추가하지 않고 9개 공개 모듈로 완결해 `neural` 아크를 공식 종결했습니다(`DQ-40`~`DQ-55`). 추론 코어는 외부 머신러닝 프레임워크 없이 순수 안전 Rust(`#![deny(unsafe_code)]`) `f32` 단일 정본으로 완결하며, 자동미분과 역전파가 필요한 후속 `training` 아크(`crates/udpipe-train`)에서만 최상위 `udpipe` 크레이트의 선택적 `train` feature 뒤로 `candle`을 불변식 `F-2` 내부 격리해 도입합니다(`DQ-40`).
 
 | 모듈 | 상태 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
 |---|---|---|---|
@@ -146,7 +146,7 @@ flowchart TD
 | `morpho` | `neural-2` 완료 | `MorphoAnalysis`, `MorphoDisambiguation`, `MorphoDictionary`, `InMemoryMorphoDictionary`, `czech_lemma_id`, `disambiguate_token`, `disambiguate_sentence` | 체코어 PDT-C 선택적 `morphodita` 사후 중의성 해소 경계를 레거시 C++ `.dict` 오토마타 포팅 없이 순수 안전 Rust `Send + Sync` 트레이트와 결정론적 `BTreeMap`·버전 명시 JSON 사전(`udpipe-morpho-dictionary` v1)으로 완결합니다. `udpipe2.py:403-454`의 분석 0건·1건·다중건 분기와 `+ 0.5` 마진, 그리고 `czech_lemma_addinfo::lemma_id_len` 절단 규칙을 1:1 구현해 `O-3`을 소비 닫힘으로 처분했습니다(`DQ-47`, `DQ-50`, `O-3`, `term:morpho-dictionary`). |
 | `network` | `neural-2` 완료 | `DenseWeights`, `RnnLayerWeights`, `TagHeadWeights`, `ParserTagEmbeddings`, `ParserWeights`, `ConsistentFeatsTable`, `Udpipe2Weights`, `Udpipe2Network`, `PredictOptions`, `SentencePrediction`, `BatchPrediction` | `udpipe2.py`의 다중 태스크 공유 BiRNN 추론 그래프를 순수 안전 Rust `f32`로 구현합니다. 배치당 1회 공유 인코더 실행(`DQ-5`), WE/CLE 조건부 합산·연결, 다중 변종, 컨텍스트 임베딩, `rnn_layers == 0` 128차원 예측 태그 임베딩 파서, `consistent_feats` 마스킹, `LEMMAS` 원형 폴백, `MorphoDictionary` 사후 해소, 그리고 `AnnotationTasks` 선택 디코딩을 지원하며 호스트 `numpy 2.4.4` 레퍼런스 교차 검증(`max abs diff < 1e-5`)을 통과했습니다(`DQ-46`, `DQ-49`, `DQ-50`). |
 | `bundle` | `neural-2` 완료 | `BUNDLE_MAGIC`, `BUNDLE_FORMAT_VERSION`, `BundleLimits`, `Udpipe2Bundle` | `pickle`과 TensorFlow 체크포인트를 대체하는 무의존성 `UDPipe Native Bundle` v1 아카이브의 결정론적 직렬화·역직렬화를 구현합니다. 24바이트 고정 헤더(`b"UDPIPE2\0"`, 버전 `1`, 예약 플래그 `0`, 페이로드 전체 64비트 FNV-1a 체크섬)와 5개 페이로드 섹션, 사전순 정렬 정규 `f32` 텐서 디렉토리를 검증하며 변조·비정렬·중복·미지·누락·비유한·OOM 상한 초과·후행 바이트를 거부합니다(`DQ-48`, `DQ-50`, `term:udpipe-bundle`). |
-| `model` | `neural-3` 완료 | `Model`, `ModelLimits`, `Udpipe2Model` (`#[non_exhaustive]`, `Send + Sync`, `Tokenizer`, `Annotator`, `ModelBackend`) | `Udpipe2Bundle`·`Udpipe2Network`·내장 또는 외부 `.udpipe` `TokenizerModel`·`WEmbeddingProvider`(기본 `NoneProvider`)·선택적 `MorphoDictionary`·`PredictOptions`를 `Udpipe2Model`로 통합합니다. 최상위 `Model`은 `b"UDPIPE2\0"` 번들과 `b"\x12morphodita_parsito"` `.udpipe` 컨테이너를 매직 바이트로 자동 판별하고 `ModelLimits`(`bundle`, `binary`, `lzma`)를 내장 토크나이저까지 전파하며, `ufal.udpipe` 정적 상수 4종(`DEFAULT`, `TOKENIZER_NORMALIZED_SPACES`, `TOKENIZER_PRESEGMENTED`, `TOKENIZER_RANGES`)과 `tag`/`parse`/`annotate`/`new_tokenizer` 표면을 제공합니다. `annotate_batch`는 배치당 1회 공유 인코더 실행(`DQ-5`)과 빈 `tagger`·`parser` 옵션 엄격 검증(`UdpipeError::InvalidOption`)을 집행합니다(`DQ-51`, `DQ-52`, `DQ-53`, `DQ-54`). |
+| `model` | `neural-3` 완료 | `Model`, `ModelLimits`, `Udpipe2Model` (`#[non_exhaustive]`, `Send + Sync`, `Tokenizer`, `Annotator`, `ModelBackend`) | `Udpipe2Bundle`·`Udpipe2Network`·내장 또는 외부 `.udpipe` `TokenizerModel`·`WEmbeddingProvider`(기본 `NoneProvider`)·선택적 `MorphoDictionary`·`PredictOptions`를 `Udpipe2Model`로 통합합니다. 최상위 `Model`은 `b"UDPIPE2\0"` 번들과 `b"\x12morphodita_parsito"` `.udpipe` 컨테이너를 매직 바이트로 자동 판별하고 `ModelLimits`(`bundle`, `binary`, `lzma`)를 내장 토크나이저까지 전파하며, `ufal.udpipe` 정적 상수 4종(`DEFAULT`, `TOKENIZER_NORMALIZED_SPACES`, `TOKENIZER_PRESEGMENTED`, `TOKENIZER_RANGES`)과 `tag`/`parse`/`annotate`/`new_tokenizer` 표면을 제공합니다. `annotate_batch`는 배치당 1회 공유 인코더 실행(`DQ-5`)과 빈 `tagger`·`parser` 옵션 엄격 검증(`UdpipeError::InvalidOption`)을 집행합니다(`DQ-51`, `DQ-52`, `DQ-53`, `DQ-54`, `DQ-55`). |
 
 ---
 
@@ -199,7 +199,7 @@ flowchart TD
 
 ### 결정 원장과 5단계 `cargo xtask ci`
 
-- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`), 설계 결정(`decisions.json`), 조건부 이연(`deferred.json`), 기각 설계안(`rejected.json`), 도메인 용어(`glossary.json`)의 5종 JSON 레지스터(총 75건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
+- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`), 설계 결정(`decisions.json`), 조건부 이연(`deferred.json`), 기각 설계안(`rejected.json`), 도메인 용어(`glossary.json`)의 5종 JSON 레지스터(총 76건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
 - **5단계 자동 검증 (`cargo xtask ci`, `DQ-2`)**:
   1. `cargo fmt --all -- --check`: 전역 코드 서식 일관성을 검사합니다.
   2. `cargo clippy --workspace --all-targets -- -D warnings`: 모든 타깃에서 경고를 오류로 차단합니다.

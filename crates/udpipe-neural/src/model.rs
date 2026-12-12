@@ -14,6 +14,7 @@
 // DD:DQ-22 — Implement Send + Sync Tokenizer, Annotator, and ModelBackend traits for Pipeline.
 // DD:DQ-51 — Implement unified Udpipe2Model combining Udpipe2Network, TokenizerModel, WEmbeddingProvider, and MorphoDictionary.
 // DD:DQ-52 — Implement magic-byte auto-detecting Model entry point and ModelLimits.
+// DD:DQ-55 — Enforce STOP-0 empty tagger/parser options, eager MorphoDictionary validation, Model constants, and ModelLimits propagation.
 // DD:F-1 — Reject unknown magic bytes, corrupt embedded tokenizers, unknown options, and unsupported tasks explicitly.
 
 use std::fmt;
