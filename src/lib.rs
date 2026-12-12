@@ -17,6 +17,7 @@
 // DD:DQ-52 — Re-export auto-detecting top-level Model and ModelLimits entry points.
 // DD:DQ-54 — Complete top-level udpipe facade with Model, ModelLimits, and Udpipe2Model.
 // DD:DQ-60 — Expose optional udpipe::train module gated behind the train feature.
+// DD:DQ-71 — Complete udpipe::train facade with bundle_pack and convert offline conversion APIs.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 

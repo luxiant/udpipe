@@ -13,7 +13,7 @@
     "phase": "infra-1",
     "summary": "UDPipe 2의 mappings.pickle(프로토콜 3)을 Rust 런타임에서 직접 파싱하고 실행하는 안을 기각한다.",
     "rationale": "pickle은 Python VM 객체 모델에 강하게 결합되어 있고 임의 코드 실행 등 보안 위험과 결정론 훼손 우려가 크기 때문이다.",
-    "alternative": "DQ-8과 O-2에 따라 JSON 및 경량 바이너리 기반의 무의존성 네이티브 Rust 번들 포맷과 오프라인 1회 변환 도구를 제공한다."
+    "alternative": "DQ-8, DQ-48, DQ-68 및 O-2(소비 닫힘)에 따라 추론 런타임(udpipe-neural, Model::load)은 pickle을 배제한 무의존성 UDPipe Native Bundle v1만 적재하고, crates/udpipe-train의 오프라인 1회 변환 모듈(convert)이 임의 코드 실행 옵코드를 거부하는 비실행 정적 프로토콜 3 데이터 부분집합 파서로 기존 mappings.pickle을 네이티브 번들로 1회 변환한다."
   },
   {
     "id": "rej:heavy-ml-frameworks",

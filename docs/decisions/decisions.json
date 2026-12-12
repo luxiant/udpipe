@@ -789,5 +789,53 @@
     "affected_crates": [
       "udpipe-train"
     ]
+  },
+  {
+    "id": "DQ-68",
+    "title": "순수 안전 Rust 오프라인 1회 변환 모듈(convert) 계약",
+    "phase": "training-3",
+    "status": "확정",
+    "summary": "추론 런타임(crates/udpipe-neural, Model::load)은 DQ-8과 rej:pickle-serialization에 따라 pickle과 TensorFlow 체크포인트를 일절 수용하지 않는 원칙을 유지하되, crates/udpipe-train 내부에 별도의 오프라인 변환 모듈(convert)을 신설하여 신규 외부 크레이트 0건의 순수 안전 Rust(#![deny(unsafe_code)])로 기존 UDPipe 2 배포물을 UDPipe Native Bundle v1으로 1회 변환한다. 변환 모듈은 OOM 방어용 ConvertLimits(#[non_exhaustive]) 아래 네 가지 순수 안전 Rust 디코더를 자족적으로 포함한다: 첫째, STOP-0에서 실측한 udpipe2_dataset.py::save_mappings의 프로토콜 3 정적 데이터 부분집합만 화이트리스트로 수용하고 임의 코드 실행·미지 옵코드·미허용 클래스를 UdpipeError::BinaryCodec으로 즉시 거부하는 비실행 정적 mappings.pickle 파서, 둘째, LevelDB SSTable(.index, 비압축·Snappy 압축 블록 해제 및 접두사 압축 키 복원, 최소 protobuf BundleEntryProto 디코딩)과 샤드 .data-* 파일을 읽어 docs/architecture.md의 정본 TF 변수명 매핑 표(DQ-53, DQ-55)대로 검증·재배치하는 TensorFlow BundleV2 체크포인트 리더(및 TF 변수명 키 .npz 입력 지원), 셋째, 순수 안전 Rust RFC 1952(gzip) + RFC 1951(DEFLATE) 디코더와 .npy 2차원 불리언 행렬 파서로 consistent_feats.table을 복원하는 리더, 넷째, options.json(Udpipe2Manifest) 및 TokenizerModel::from_bytes로 사전 검증된 선택적 .udpipe 토크나이저 결합기이다. 공개 표면으로 ConvertLimits, ConvertOptions, ConvertReport(#[non_exhaustive])와 convert_udpipe2_dir_to_bundle, convert_udpipe2_dir_to_file, convert_udpipe2_npz_to_bundle, parse_mappings_pickle_bytes, load_tf_v2_checkpoint, load_consistent_feats_gzip_npy를 제공한다.",
+    "rationale": "Python이나 TensorFlow 런타임 의존성과 임의 코드 실행 위험 없이 기존 UDPipe 2 공식 배포물을 순수 Rust에서 UDPipe Native Bundle v1으로 1회 변환하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-69",
+    "title": "UDPipe Native Bundle v1 정식 패키징 및 통합 종단간 학습 파이프라인 계약",
+    "phase": "training-3",
+    "status": "확정",
+    "summary": "crates/udpipe-train/src/bundle_pack.rs에 training-1의 토크나이저·다중어 분리기 학습 및 .udpipe 패키징과 training-2의 UDPipe 2 다중 태스크 학습 및 consistent_feats 생성을 하나의 선언적 파이프라인으로 통합하는 FullTrainConfig(#[non_exhaustive]), FullTrainOutput(#[non_exhaustive]), BundlePackager(#[non_exhaustive]), train_and_package_bundle을 구현한다. BundlePackager는 학습 산출물(Udpipe2TrainOutput)과 선택적 토크나이저(.udpipe 바이트 또는 TokenizerPackInput 즉시 패키징)를 단일 Udpipe2Bundle v1으로 조립하면서 내장 .udpipe 적재 검증, Udpipe2Network::from_bundle 차원 정합성 검증, consistent_feats 행렬 크기 일치를 확인한 뒤 바이트 또는 파일(write_bundle_file)로 출력한다.",
+    "rationale": "코퍼스 입력에서 최종 배포 가능한 UDPipe Native Bundle v1 파일까지 단일 호출로 검증·패키징하는 일관된 학습 산출 경로를 완결하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-70",
+    "title": "/tmp/udpipe_training3_xcheck 실제 Python·TF v2 체크포인트·gzip .npy 오프라인 변환 교차 검증 계약",
+    "phase": "training-3",
+    "status": "확정",
+    "summary": "호스트 Python 3.13.13 + numpy 2.4.4 + g++ 15.2.1 환경의 /tmp/udpipe_training3_xcheck 전용 임시 디렉토리에서, 실제 pickle.dump(..., protocol=3)로 기록한 mappings.pickle, 실제 gzip.open + np.save 불리언 consistent_feats.table, 실제 TensorFlow BundleV2 .index(LevelDB SSTable — 비압축 및 Snappy 압축 블록 + protobuf BundleEntryProto) + .data-00000-of-00001 체크포인트, options.json, 그리고 C++ 호환 .udpipe 토크나이저로 구성된 원본 UDPipe 2 배포물 디렉토리를 생성한다. 변환 단계는 Python 호출 없이 순수 Rust convert_udpipe2_dir_to_file만으로 수행하고, 변환된 UDPipe Native Bundle v1을 기본 추론 진입점 udpipe::Model::load -> Pipeline::process로 실행한 CoNLL-U 출력이 원본 C++ 토크나이저 + numpy udpipe2.py 레퍼런스와 바이트 단위로 일치하며 udpipe2_eval.py 및 Rust Evaluator 전 13종 지표가 100.00% 일치함을 교차 검증한 뒤 /tmp/udpipe_training3_xcheck 임시 디렉토리를 완전히 삭제한다.",
+    "rationale": "실제 Python·gzip·TensorFlow BundleV2 포맷으로 생성된 원본 배포물에 대해 순수 Rust 오프라인 변환기의 비트·수치 패리티를 실측 보증하고 리포지토리의 순수 Rust 상태를 유지하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-71",
+    "title": "training-3 신규 외부 의존성 0건 유지, 최상위 udpipe::train 파사드 완성 및 training 아크 공식 종결 기준",
+    "phase": "training-3",
+    "status": "확정",
+    "summary": "training-3에서도 루트 Cargo.toml, crates/udpipe-train/Cargo.toml, Cargo.lock과 선행 4개 라이브러리 크레이트(crates/udpipe-infra, crates/udpipe-core, crates/udpipe-tokenizer, crates/udpipe-neural)는 0바이트 무변경(신규 외부 크레이트 0건)을 원칙으로 한다. crates/udpipe-train/src/lib.rs와 최상위 src/lib.rs의 #[cfg(feature = \"train\")] pub mod train에 convert·bundle_pack 모듈 및 핵심 공개 기호를 재노출하여 udpipe::train 파사드를 완성하고, tests/train_facade.rs에 소규모 CoNLL-U 트리뱅크 대상 풀 파이프라인 학습 -> UDPipe Native Bundle v1 -> 기본 추론 udpipe::Model::load -> Pipeline -> Evaluator 수렴·동일 시드 바이트 결정론 통합 테스트와 합성 TF v2 체크포인트 + 프로토콜 3 mappings.pickle + gzip .npy + options.json + .udpipe 배포물 디렉토리의 순수 Rust 오프라인 변환 -> udpipe::Model::load -> Pipeline 종단간 통합 테스트를 추가한다. 8단계 cargo xtask ci 통과, 릴리스 테스트 2종 통과, 기본 udpipe 의존성 트리 격리(udpipe-train 0건, candle-core 0건), O-2 소비 닫힘 및 미전사분 0건 달성, 그리고 docs/architecture.md·GEMINI.md 갱신으로 training-3 페이즈와 training 아크 전체를 공식 종결한다.",
+    "rationale": "외부 압축·직렬화 크레이트 부채를 늘리지 않고 training 아크의 모든 학습·패키징·변환 표면을 완결하여 후속 service 아크(CLI 및 REST 서버)가 의존할 최종 기준선을 확정하기 위함이다.",
+    "affected_crates": [
+      "udpipe-train",
+      "udpipe"
+    ]
   }
 ]

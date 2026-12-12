@@ -13,10 +13,10 @@
     "id": "O-2",
     "title": "UDPipe 2 네이티브 번들 포맷 사양 및 오프라인 1회 변환 도구",
     "phase": "infra-1",
-    "status": "살아 있음",
-    "close_reason": null,
+    "status": "닫힘",
+    "close_reason": "소비",
     "trigger": "neural 아크에서 신경망 파라미터 구조가 확정되고 training 아크에서 패키징을 구현할 때 소비한다.",
-    "summary": "기존 TensorFlow 체크포인트와 mappings.pickle을 pickle 없는 무의존성 Rust 번들 포맷으로 변환하는 스키마와 유틸리티 구현을 neural 및 training 아크로 이연한다.",
+    "summary": "기존 TensorFlow 체크포인트와 mappings.pickle을 pickle 없는 무의존성 Rust 번들 포맷으로 변환하는 스키마와 유틸리티 구현을 neural 및 training 아크로 이연한다. [neural-2의 DQ-48, neural-3의 DQ-53·DQ-55, 그리고 training-3의 DQ-68·DQ-69 구현으로 소비되어 닫힘.]",
     "rationale": "신경망 레이어 텐서 배치와 어휘 매핑 테이블 구조가 확정되어야 정확한 번들 스키마를 고정할 수 있기 때문이다."
   },
   {

@@ -13,10 +13,15 @@
 // DD:DQ-64 — Re-export Udpipe2Trainer, Udpipe2TrainerConfig, Udpipe2TrainOutput, and DevMetric.
 // DD:DQ-65 — Re-export ConsistentFeatsMode and dual-path consistent_feats generators.
 // DD:DQ-66 — Expose training-2 public APIs through udpipe::train without leaking candle_core.
+// DD:DQ-68 — Expose pure safe Rust offline conversion module (convert) and public conversion APIs.
+// DD:DQ-69 — Expose BundlePackager, FullTrainConfig, FullTrainOutput, and train_and_package_bundle.
+// DD:DQ-71 — Complete udpipe::train facade with bundle_pack and convert without adding external crates.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod bundle_pack;
 pub mod consistent_feats;
+pub mod convert;
 pub mod device;
 pub mod metrics;
 pub mod multiword;
@@ -28,8 +33,19 @@ pub(crate) mod udpipe2_graph;
 pub mod udpipe2_trainer;
 pub mod udpipe_pack;
 
+pub use bundle_pack::{
+    BundlePackager, FullTrainConfig, FullTrainOutput, TokenizerTrainPlan, train_and_package_bundle,
+};
 pub use consistent_feats::{
     ConsistentFeatsMode, consistent_feats_from_sentences, consistent_feats_from_valrules_json,
+};
+pub use convert::{
+    ConvertLimits, ConvertOptions, ConvertReport, DEFAULT_CONVERT_MAX_FILE_BYTES,
+    DEFAULT_CONVERT_MAX_PICKLE_OPS, DEFAULT_CONVERT_MAX_PICKLE_STACK,
+    DEFAULT_CONVERT_MAX_TENSOR_ELEMENTS, DEFAULT_CONVERT_MAX_TENSORS,
+    DEFAULT_CONVERT_MAX_UNCOMPRESSED_BYTES, convert_udpipe2_dir_to_bundle,
+    convert_udpipe2_dir_to_file, convert_udpipe2_npz_to_bundle, load_consistent_feats_gzip_npy,
+    load_tf_v2_checkpoint, parse_mappings_pickle_bytes,
 };
 pub use device::TrainDevice;
 pub use metrics::{
