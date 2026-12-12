@@ -587,5 +587,53 @@
     "affected_crates": [
       "udpipe-neural"
     ]
+  },
+  {
+    "id": "DQ-51",
+    "title": "통합 Udpipe2Model 백엔드 및 Annotator·ModelBackend·Pipeline 종단간 결합 계약",
+    "phase": "neural-3",
+    "status": "확정",
+    "summary": "crates/udpipe-neural/src/model.rs에 Udpipe2Model(#[non_exhaustive], Send + Sync)을 구현하여 Udpipe2Bundle로부터 Udpipe2Network와 선택적 내장 .udpipe 토크나이저(TokenizerModel)를 함께 적재하고, 별도 .udpipe 토크나이저 결합(load_with_tokenizer, with_tokenizer), 컨텍스트 임베딩 공급자 교체(with_wembedding_provider, 기본값 NoneProvider), 체코어 PDT-C 선택적 사전 결합(with_morpho_dictionary), 그리고 추론 옵션 설정(with_predict_options) 메서드를 제공한다. Udpipe2Model은 udpipe_core::Tokenizer, udpipe_core::Annotator, udpipe_core::ModelBackend를 모두 구현하며, supports_tokenizer()는 내부 TokenizerModel의 존재 및 has_tokenizer() 참 여부를 반환하고 supports_tasks(tasks)는 로드된 Udpipe2Network의 활성 헤드 보유 여부를 검증한다. annotate_batch는 문장 배치당 공유 BiRNN 인코더와 WEmbeddingProvider를 1회만 실행한 뒤 요청된 AnnotationTasks 헤드 결과만 각 Sentence에 기록하며, Python Wrapper(ufal.udpipe) 표면 연속성을 위해 tag, parse, annotate, new_tokenizer 편의 메서드를 제공한다. AnnotatorOptions에 전달되는 tagger·parser NamedValues 옵션 키 수용 및 거부 경계는 neural-3 STOP-0 원본 실측 결과와 일치시킨다.",
+    "rationale": "DQ-5의 배치당 1회 공유 인코더 공동 추론과 DQ-6·DQ-22의 ModelBackend·Pipeline 정렬 계약을 완성하여 토큰화부터 태깅·표제어·파싱까지 단일 백엔드로 통합하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-52",
+    "title": "단일 통합 진입점 Model(.udpipe 및 UDPipe Native Bundle v1 자동 판별 적재) 계약",
+    "phase": "neural-3",
+    "status": "확정",
+    "summary": "crates/udpipe-neural/src/model.rs에 최상위 통합 진입점 Model(#[non_exhaustive], Send + Sync)을 정의하고 최상위 udpipe::Model로 재노출한다. Model::load, Model::load_with_limits, Model::from_bytes, Model::from_bytes_with_limits는 입력 헤더의 매직 바이트를 검사하여 b\"UDPIPE2\\0\"이면 Udpipe2Model(UDPipe Native Bundle v1)으로, 길이 접두 \"morphodita_parsito\"이면 TokenizerModel(.udpipe)으로 자동 판별해 적재하며, 알 수 없는 매직 바이트나 손상된 헤더는 무음 폴백 없이 UdpipeError::BinaryCodec으로 거부한다. 아울러 Model::load_udpipe2_with_tokenizer, Model::from_udpipe2, Model::from_tokenizer 생성자와 Tokenizer·Annotator·ModelBackend 구현을 제공하여, 사용자가 모델 세대 차이를 의식하지 않고 Model::load -> Pipeline::new -> pipeline.process 단일 호출 관례로 .udpipe 토크나이저 파일과 통합 UDPipe 2 번들을 일관되게 실행할 수 있게 한다.",
+    "rationale": "DQ-6의 Python Wrapper(ufal.udpipe) 사용자 경험 연속성과 DQ-8의 .udpipe 직접 적재 및 네이티브 번들 적재 전략을 단일 공개 진입점으로 완결하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-53",
+    "title": "오프라인 변환 보조 스크립트 실증, TF 변수명 매핑 정본화 및 종단간 f32 패리티·결정론 검증 계약",
+    "phase": "neural-3",
+    "status": "확정",
+    "summary": "neural-3 STOP-0에서 원본 udpipe2.py의 TensorFlow 변수 스코프 이름 전수 목록과 udpipe2_dataset.py의 mappings.pickle(프로토콜 3) 및 consistent_feats.table gzip .npy 직렬화 구조를 실측한다. 이를 바탕으로 호스트 Python 3.13.13 + numpy 2.4.4 + g++ 15.2.1 환경의 /tmp 전용 임시 디렉토리에서 원본 UDPipe 2 배포물 구성(options.json, mappings.pickle, gzip .npy consistent_feats.table, TF 변수명 키 가중치 덤프, .udpipe 토크나이저)을 UDPipe Native Bundle v1으로 변환하는 오프라인 변환 보조 스크립트를 실증한다. 리포지토리에는 임시 Python 스크립트를 남기지 않고 순수 Rust 상태를 유지하되, 실측·검증된 원본 TF 변수명 대 UDPipe Native Bundle v1 정규 텐서명 매핑 표를 docs/architecture.md에 정본으로 수록하여 후속 training 아크의 정식 변환 도구 구현과 O-2 최종 소비의 근거로 삼는다. 또한 변환된 번들을 Rust Model::load -> Pipeline::process로 실행한 종단간 CoNLL-U 출력을 원본 C++ 토크나이저 + numpy udpipe2.py 레퍼런스 + 원본 udpipe2_eval.py와 1:1 대조하고, tests/neural_facade.rs에서 카운팅 WEmbeddingProvider 기반 배치당 1회 공유 인코더 실행 검증과 std::thread::scope 멀티스레드 동시 Pipeline::process 바이트 단위 결정론 검증을 수행한 뒤 /tmp 임시 디렉토리를 삭제한다.",
+    "rationale": "리포지토리의 순수 Rust 시점 중립성을 유지하면서 원본 UDPipe 1·2 종단간 패리티, 배치당 1회 공동 추론, 멀티스레드 결정론, 그리고 O-2 변환 매핑의 실현 가능성을 실증하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-54",
+    "title": "neural-3 신규 외부 의존성 0건 유지, 최상위 udpipe 파사드 완성 및 neural 아크 공식 종결 계약",
+    "phase": "neural-3",
+    "status": "확정",
+    "summary": "neural-3에서도 루트 [workspace.dependencies]에 신규 외부 크레이트를 추가하지 않으며 Cargo.lock과 선행 크레이트 3종(crates/udpipe-infra, crates/udpipe-core, crates/udpipe-tokenizer)을 무변경으로 유지한다. 최상위 udpipe 파사드(src/lib.rs 루트 및 udpipe::neural)에 Model, Udpipe2Model 등 neural-3 공개 기호를 재노출하여 Model::load -> Pipeline::new -> pipeline.process -> Evaluator 전체 추론·평가 표면을 완결하고, docs/architecture.md 및 GEMINI.md 갱신, cargo xtask ci 5단계 통과, cargo test --workspace --release 통과, 그리고 원장 미전사분 0건 달성으로 neural-3 페이즈와 neural 아크를 공식 종결한다.",
+    "rationale": "DQ-14의 순수 안전 Rust 우선 원칙을 지키면서 4계층 추론 엔진 기준선을 완결하고 후속 training 아크가 의존할 안정된 공개 인터페이스를 확정하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
   }
 ]

@@ -15,11 +15,16 @@
 // DD:DQ-47 — Expose optional Czech PDT-C MorphoDiTa post-processing disambiguation module.
 // DD:DQ-48 — Expose dependency-free UDPipe Native Bundle v1 archive reader and writer.
 // DD:DQ-49 — Re-export neural-2 public types with zero new external dependencies.
+// DD:DQ-51 — Expose unified Udpipe2Model implementing Tokenizer, Annotator, and ModelBackend.
+// DD:DQ-52 — Expose magic-byte auto-detecting Model entry point and ModelLimits.
+// DD:DQ-54 — Re-export neural-3 public model types with zero new external dependencies.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
 /// Dependency-free `UDPipe Native Bundle` v1 archive reader and writer.
 pub mod bundle;
+/// Unified UDPipe 2 model backend ([`Udpipe2Model`]) and auto-detecting [`Model`].
+pub mod model;
 /// Optional Czech PDT-C MorphoDiTa post-processing disambiguation boundary.
 pub mod morpho;
 /// Pure safe Rust Chu-Liu-Edmonds maximum spanning arborescence (MST) decoder.
@@ -41,6 +46,7 @@ pub use bundle::{
     DEFAULT_MAX_BUNDLE_TENSOR_ELEMENTS, DEFAULT_MAX_BUNDLE_TENSORS,
     DEFAULT_MAX_BUNDLE_TOKENIZER_BYTES, Udpipe2Bundle,
 };
+pub use model::{Model, ModelLimits, Udpipe2Model};
 pub use morpho::{
     InMemoryMorphoDictionary, MORPHO_DICTIONARY_FORMAT, MORPHO_DICTIONARY_VERSION,
     MORPHO_UNKNOWN_LEMMA_LOGIT_MARGIN, MorphoAnalysis, MorphoDictionary, MorphoDisambiguation,

@@ -1,4 +1,4 @@
-//! External crate integration tests for the `udpipe` neural facade (`neural-1` and `neural-2`).
+//! External crate integration tests for the `udpipe` neural facade (`neural-1`, `neural-2`, and `neural-3`).
 
 // DD:DQ-40 — Verify pure safe Rust f32 neural primitives from external crate boundary.
 // DD:DQ-41 — Verify tensor, ops, Biaffine, and LSTM/GRU kernels via facade exports.
@@ -9,26 +9,36 @@
 // DD:DQ-47 — Verify MorphoDictionary and InMemoryMorphoDictionary post-processing via facade.
 // DD:DQ-48 — Verify UDPipe Native Bundle v1 serialization and file round-trip via facade.
 // DD:DQ-49 — Verify neural-2 facade re-exports, Evaluator integration, and Send + Sync.
+// DD:DQ-51 — Verify unified Udpipe2Model single-batch joint inference and Pipeline integration via facade.
+// DD:DQ-52 — Verify auto-detecting top-level Model and ModelLimits across bundle and .udpipe inputs.
+// DD:DQ-53 — Verify single-pass counting WEmbeddingProvider and multi-threaded Pipeline byte determinism.
+// DD:DQ-54 — Verify complete top-level udpipe facade from Model::load through Evaluator.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use udpipe::infra::container::{MultiwordSplitterSection, TokenizerSection, UdpipeContainer};
 use udpipe::infra::json::Udpipe2Manifest;
 use udpipe::neural::{
     BiRnnMerge, BiaffineArcWeights, BiaffineLabelWeights, GruWeights, LstmWeights, bi_gru, bi_lstm,
     biaffine_arc, biaffine_label, log_softmax_last_dim,
 };
 use udpipe::{
-    AnnotationTasks, BUNDLE_FORMAT_VERSION, BUNDLE_MAGIC, BatchPrediction, BundleLimits,
-    ConsistentFeatsTable, DatasetMappings, DenseWeights, EvaluationOptions, Evaluator, FactorKind,
-    HttpWEmbeddingConfig, HttpWEmbeddingProvider, InMemoryMorphoDictionary, MorphoAnalysis,
-    MorphoDictionary, MorphoDisambiguation, MstOptions, MstResult, NoneProvider,
-    ParserTagEmbeddings, ParserWeights, PrecomputedProvider, PredictOptions, RnnLayerWeights,
-    RootConstraint, Sentence, SentencePrediction, TagHeadWeights, Tensor, Udpipe2Bundle,
-    Udpipe2Network, Udpipe2Weights, UdpipeError, WEmbeddingBatch, WEmbeddingProvider,
+    AnnotationTasks, BUNDLE_FORMAT_VERSION, BUNDLE_MAGIC, BatchPrediction, BinaryLimits,
+    BundleLimits, ConsistentFeatsTable, DatasetMappings, DenseWeights, EvaluationOptions,
+    Evaluator, FactorKind, GruTokenizer, GruTokenizerParams, HttpWEmbeddingConfig,
+    HttpWEmbeddingProvider, InMemoryMorphoDictionary, LzmaLimits, Model, ModelLimits,
+    MorphoAnalysis, MorphoDictionary, MorphoDisambiguation, MstOptions, MstResult,
+    MultiwordSplitter, NoneProvider, ParserTagEmbeddings, ParserWeights, Pipeline,
+    PrecomputedProvider, PredictOptions, RnnLayerWeights, RootConstraint, Sentence,
+    SentencePrediction, TagHeadWeights, Tensor, Udpipe2Bundle, Udpipe2Model, Udpipe2Network,
+    Udpipe2Weights, UdpipeError, UdpipeResult, WEmbeddingBatch, WEmbeddingProvider,
     chu_liu_edmonds, chu_liu_edmonds_with_options, generate_lemma_rule,
 };
 
@@ -65,6 +75,9 @@ fn neural_public_types_satisfy_send_and_sync() {
     assert_send_sync::<BatchPrediction>();
     assert_send_sync::<BundleLimits>();
     assert_send_sync::<Udpipe2Bundle>();
+    assert_send_sync::<ModelLimits>();
+    assert_send_sync::<Udpipe2Model>();
+    assert_send_sync::<Model>();
 }
 
 #[test]
@@ -468,4 +481,390 @@ fn facade_bundle_round_trip_inference_morpho_and_evaluator_end_to_end() {
     .unwrap();
     assert!((report.las.f1 - 1.0).abs() < 1e-9);
     assert!((report.all_tags.f1 - 1.0).abs() < 1e-9);
+}
+
+struct CountingProvider {
+    dim: usize,
+    calls: AtomicUsize,
+}
+
+impl CountingProvider {
+    fn new(dim: usize) -> Self {
+        Self {
+            dim,
+            calls: AtomicUsize::new(0),
+        }
+    }
+
+    fn calls(&self) -> usize {
+        self.calls.load(Ordering::SeqCst)
+    }
+}
+
+impl WEmbeddingProvider for CountingProvider {
+    fn embedding_dim(&self) -> Option<usize> {
+        Some(self.dim)
+    }
+
+    fn compute_embeddings(&self, sentences: &[Vec<String>]) -> UdpipeResult<WEmbeddingBatch> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        let mut out = Vec::with_capacity(sentences.len());
+        for sent in sentences {
+            let mut vals = Vec::with_capacity(sent.len() * self.dim);
+            for (r, word) in sent.iter().enumerate() {
+                let base = (word.len() + r) as f32 * 0.03;
+                for c in 0..self.dim {
+                    vals.push(base + (c as f32) * 0.02);
+                }
+            }
+            out.push(Tensor::from_vec(vec![sent.len(), self.dim], vals)?);
+        }
+        WEmbeddingBatch::new(self.dim, out)
+    }
+}
+
+fn make_facade_gru_mwt_udpipe_bytes() -> Vec<u8> {
+    let mut params = GruTokenizerParams::new(2, 2, 50, false, 16).unwrap();
+    for j in 0..16 {
+        params.gru_fwd.x_z.bias[j] = -10.0;
+        params.gru_fwd.x.weights[j * 16 + j] = 2.0;
+    }
+    params.projection_fwd.bias = vec![1.0, 0.0, 0.0];
+    params.projection_fwd.weights[16] = 5.0; // EOT
+    params.projection_fwd.weights[32 + 1] = 5.0; // EOS
+    let mut e_eos = vec![0.0_f32; 16];
+    e_eos[1] = 1.0;
+    params.embeddings.insert('.', e_eos);
+    let gru = GruTokenizer::from_params(params).unwrap();
+    let tok_sec = TokenizerSection::Gru {
+        version: 2,
+        payload: gru.to_payload_bytes().unwrap(),
+    };
+
+    let mut full = BTreeMap::new();
+    full.insert("del".to_string(), vec!["de".to_string(), "el".to_string()]);
+    let splitter = MultiwordSplitter::new(2, full, BTreeMap::new()).unwrap();
+    let mwt_sec = MultiwordSplitterSection::new(2, splitter.to_payload_bytes().unwrap()).unwrap();
+
+    UdpipeContainer::new_tokenizer_only(3, Some(tok_sec), Some(mwt_sec))
+        .unwrap()
+        .to_tokenizer_only_bytes()
+        .unwrap()
+}
+
+fn make_facade_integrated_bundle(
+    embeddings_size: usize,
+    tok_bytes: Option<Vec<u8>>,
+) -> Udpipe2Bundle {
+    let mut manifest = Udpipe2Manifest::new("facade-model-e2e");
+    manifest.we_dim = 4;
+    manifest.cle_dim = 2; // 2 * 2 == 4 -> WE + CLE sum
+    manifest.variant_dim = 0;
+    manifest.rnn_cell = "LSTM".to_string();
+    manifest.rnn_cell_dim = 4;
+    manifest.rnn_layers = 1;
+    manifest.rnn_layers_tagger = 0;
+    manifest.rnn_layers_parser = 1;
+    manifest.tag_layers = 1;
+    manifest.parse = true;
+    manifest.parser_layers = 1;
+    manifest.parser_deprel_dim = 3;
+    manifest.single_root = true;
+
+    let mut mappings = DatasetMappings::new(true);
+    mappings.embeddings_size = embeddings_size;
+    mappings.variants.get_or_insert("");
+    for ch in ["d", "e", "l", "s", "o", "r", "i", "a", "."] {
+        mappings.char_vocab.get_or_insert(ch);
+    }
+    for w in ["de", "el", "sol", "rio", "."] {
+        mappings
+            .factors
+            .get_mut(&FactorKind::Forms)
+            .unwrap()
+            .vocab
+            .get_or_insert(w);
+    }
+    for t in ["ADP", "DET", "NOUN", "PUNCT"] {
+        mappings
+            .factors
+            .get_mut(&FactorKind::Upos)
+            .unwrap()
+            .vocab
+            .get_or_insert(t);
+    }
+    for t in ["SP", "DA", "NC", "FP"] {
+        mappings
+            .factors
+            .get_mut(&FactorKind::Xpos)
+            .unwrap()
+            .vocab
+            .get_or_insert(t);
+    }
+    for f in ["_", "Number=Sing"] {
+        mappings
+            .factors
+            .get_mut(&FactorKind::Feats)
+            .unwrap()
+            .vocab
+            .get_or_insert(f);
+    }
+    for w in ["de", "el", "sol", "rio", "."] {
+        let r = generate_lemma_rule(w, w, true);
+        mappings
+            .factors
+            .get_mut(&FactorKind::Lemmas)
+            .unwrap()
+            .vocab
+            .get_or_insert(&r);
+    }
+    for d in ["root", "case", "det", "punct"] {
+        mappings
+            .factors
+            .get_mut(&FactorKind::Deprel)
+            .unwrap()
+            .vocab
+            .get_or_insert(d);
+    }
+
+    let num_words = mappings.factor_vocab(FactorKind::Forms).unwrap().len();
+    let num_chars = mappings.char_vocab.len();
+    let num_upos = mappings.factor_vocab(FactorKind::Upos).unwrap().len();
+    let num_xpos = mappings.factor_vocab(FactorKind::Xpos).unwrap().len();
+    let num_feats = mappings.factor_vocab(FactorKind::Feats).unwrap().len();
+    let num_lemmas = mappings.factor_vocab(FactorKind::Lemmas).unwrap().len();
+    let num_deprels = mappings.factor_vocab(FactorKind::Deprel).unwrap().len();
+
+    let input_dim = 4 + embeddings_size;
+    let mut upos_bias = vec![0.0f32; num_upos];
+    upos_bias[5] = 4.0; // NOUN
+    let mut xpos_bias = vec![0.0f32; num_xpos];
+    xpos_bias[5] = 4.0; // NC
+    let mut feats_bias = vec![0.0f32; num_feats];
+    feats_bias[4] = 4.0; // Number=Sing
+    let mut lemma_bias = vec![0.0f32; num_lemmas];
+    lemma_bias[3] = 4.0; // identity rule
+
+    let mut deprel_biaffine_w = vec![0.0f32; 3 * num_deprels * 3];
+    deprel_biaffine_w[3 * 3] = 4.0; // root
+
+    let weights = Udpipe2Weights::new()
+        .with_word_embeddings(Tensor::full(vec![num_words, 4], 0.1).unwrap())
+        .with_cle(
+            Tensor::full(vec![num_chars, 2], 0.1).unwrap(),
+            GruWeights::zeros(2, 2).unwrap(),
+            GruWeights::zeros(2, 2).unwrap(),
+        )
+        .with_shared_rnn(vec![
+            RnnLayerWeights::lstm(
+                LstmWeights::zeros(input_dim, 4).unwrap(),
+                LstmWeights::zeros(input_dim, 4).unwrap(),
+            )
+            .unwrap(),
+        ])
+        .with_tag_head(
+            FactorKind::Upos,
+            TagHeadWeights::new(
+                vec![DenseWeights::zeros(4, 4).unwrap()],
+                DenseWeights::new(
+                    Tensor::zeros(vec![4, num_upos]).unwrap(),
+                    Tensor::from_vec(vec![num_upos], upos_bias).unwrap(),
+                )
+                .unwrap(),
+            ),
+        )
+        .with_tag_head(
+            FactorKind::Xpos,
+            TagHeadWeights::new(
+                vec![DenseWeights::zeros(4, 4).unwrap()],
+                DenseWeights::new(
+                    Tensor::zeros(vec![4, num_xpos]).unwrap(),
+                    Tensor::from_vec(vec![num_xpos], xpos_bias).unwrap(),
+                )
+                .unwrap(),
+            ),
+        )
+        .with_tag_head(
+            FactorKind::Feats,
+            TagHeadWeights::new(
+                vec![DenseWeights::zeros(4, 4).unwrap()],
+                DenseWeights::new(
+                    Tensor::zeros(vec![4, num_feats]).unwrap(),
+                    Tensor::from_vec(vec![num_feats], feats_bias).unwrap(),
+                )
+                .unwrap(),
+            ),
+        )
+        .with_tag_head(
+            FactorKind::Lemmas,
+            TagHeadWeights::new(
+                vec![DenseWeights::zeros(4, 4).unwrap()],
+                DenseWeights::new(
+                    Tensor::zeros(vec![8, num_lemmas]).unwrap(),
+                    Tensor::from_vec(vec![num_lemmas], lemma_bias).unwrap(),
+                )
+                .unwrap(),
+            ),
+        )
+        .with_consistent_feats(
+            ConsistentFeatsTable::new(num_upos, num_feats, vec![true; num_upos * num_feats])
+                .unwrap(),
+        )
+        .with_parser(ParserWeights::new(
+            None,
+            vec![
+                RnnLayerWeights::lstm(
+                    LstmWeights::zeros(4, 4).unwrap(),
+                    LstmWeights::zeros(4, 4).unwrap(),
+                )
+                .unwrap(),
+            ],
+            vec![DenseWeights::zeros(4, 4).unwrap()],
+            vec![DenseWeights::zeros(4, 4).unwrap()],
+            BiaffineArcWeights::zeros(4).unwrap(),
+            vec![DenseWeights::zeros(4, 3).unwrap()],
+            vec![DenseWeights::zeros(4, 3).unwrap()],
+            BiaffineLabelWeights::new(
+                num_deprels,
+                Tensor::from_vec(vec![3], vec![1.0, 0.0, 0.0]).unwrap(),
+                Tensor::from_vec(vec![3], vec![1.0, 0.0, 0.0]).unwrap(),
+                Tensor::from_vec(vec![3, num_deprels * 3], deprel_biaffine_w).unwrap(),
+            )
+            .unwrap(),
+        ));
+
+    Udpipe2Bundle::new(manifest, mappings, weights, tok_bytes).unwrap()
+}
+
+#[test]
+fn facade_model_load_auto_detects_bundle_and_udpipe_through_pipeline_and_evaluator() {
+    let tok_bytes = make_facade_gru_mwt_udpipe_bytes();
+    let bundle = make_facade_integrated_bundle(0, Some(tok_bytes.clone()));
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir();
+    let bundle_path = dir.join(format!(
+        "udpipe_facade_model_{}_{}.udpipe2",
+        std::process::id(),
+        nanos
+    ));
+    let tok_path = dir.join(format!(
+        "udpipe_facade_model_{}_{}.udpipe",
+        std::process::id(),
+        nanos
+    ));
+    bundle.save(&bundle_path).unwrap();
+    fs::write(&tok_path, &tok_bytes).unwrap();
+
+    // Verify #[non_exhaustive] ModelLimits construction from external crate
+    let limits = ModelLimits::new()
+        .with_bundle(BundleLimits::new())
+        .with_binary(BinaryLimits::default())
+        .with_lzma(LzmaLimits::default());
+
+    // 1. Auto-detect UDPipe Native Bundle v1 -> Pipeline -> Evaluator
+    let model = Model::load_with_limits(&bundle_path, limits).unwrap();
+    assert!(model.is_udpipe2());
+    assert!(model.has_tokenizer());
+    let pipeline = Pipeline::new(
+        &model,
+        "tokenize",
+        Pipeline::DEFAULT,
+        Pipeline::DEFAULT,
+        "conllu",
+    )
+    .unwrap();
+    let conllu = pipeline.process("del sol . del rio .").unwrap();
+    assert!(conllu.contains("1-2\tdel\t_\t_\t_\t_\t_\t_\t_\t_\n"));
+    assert!(conllu.contains("3\tsol\tsol\tNOUN\tNC\tNumber=Sing\t"));
+
+    let report = Evaluator::evaluate_conllu(&conllu, &conllu).unwrap();
+    assert!((report.tokens.f1 - 1.0).abs() < 1e-9);
+    assert!((report.words.f1 - 1.0).abs() < 1e-9);
+    assert!((report.sentences.f1 - 1.0).abs() < 1e-9);
+    assert!((report.all_tags.f1 - 1.0).abs() < 1e-9);
+    assert!((report.las.f1 - 1.0).abs() < 1e-9);
+    assert!((report.blex.f1 - 1.0).abs() < 1e-9);
+
+    // 2. Auto-detect standalone .udpipe file -> tokenizer-only pipeline & Model error on tag/parse
+    let tok_only = Model::load(&tok_path).unwrap();
+    assert!(!tok_only.is_udpipe2());
+    assert!(tok_only.has_tokenizer());
+    let tok_pipe = Pipeline::new(
+        &tok_only,
+        "tokenize",
+        Pipeline::NONE,
+        Pipeline::NONE,
+        "conllu",
+    )
+    .unwrap();
+    let tok_out = tok_pipe.process("del sol.").unwrap();
+    assert!(tok_out.contains("1-2\tdel\t_\t_\t_\t_\t_\t_\t_\t_\n"));
+    assert!(matches!(
+        Pipeline::new(
+            &tok_only,
+            "tokenize",
+            Pipeline::DEFAULT,
+            Pipeline::NONE,
+            "conllu"
+        ),
+        Err(UdpipeError::Model(_))
+    ));
+    assert!(matches!(
+        Pipeline::new(
+            &tok_only,
+            "tokenize",
+            Pipeline::NONE,
+            Pipeline::DEFAULT,
+            "conllu"
+        ),
+        Err(UdpipeError::Model(_))
+    ));
+
+    fs::remove_file(&bundle_path).unwrap();
+    fs::remove_file(&tok_path).unwrap();
+}
+
+#[test]
+fn facade_joint_batch_runs_wembeddings_once_and_multithreaded_pipeline_is_byte_deterministic() {
+    let tok_bytes = make_facade_gru_mwt_udpipe_bytes();
+    let bundle = make_facade_integrated_bundle(3, Some(tok_bytes));
+    let provider = Arc::new(CountingProvider::new(3));
+
+    let ud2 = Udpipe2Model::from_bundle(bundle)
+        .unwrap()
+        .with_wembedding_provider(Arc::clone(&provider) as Arc<dyn WEmbeddingProvider>);
+    let model = Model::from_udpipe2(ud2);
+
+    let pipeline = Pipeline::new(
+        &model,
+        "tokenize",
+        Pipeline::DEFAULT,
+        Pipeline::DEFAULT,
+        "conllu",
+    )
+    .unwrap();
+
+    // Multi-sentence document with joint tagging + parsing -> exactly 1 WEmbeddingProvider call
+    let input = "del sol . del rio . sol del rio .";
+    let baseline = pipeline.process(input).unwrap();
+    assert_eq!(provider.calls(), 1);
+
+    // 6 concurrent threads sharing &Model and &Pipeline must produce byte-identical outputs
+    let thread_count = 6usize;
+    let outputs: Vec<String> = thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(thread_count);
+        for _ in 0..thread_count {
+            handles.push(scope.spawn(|| pipeline.process(input).unwrap()));
+        }
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    assert_eq!(outputs.len(), thread_count);
+    for out in &outputs {
+        assert_eq!(out.as_bytes(), baseline.as_bytes());
+    }
+    assert_eq!(provider.calls(), 1 + thread_count);
 }
