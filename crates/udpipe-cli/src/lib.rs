@@ -8,6 +8,7 @@
 // DD:DQ-79 — Incorporate crates/udpipe-cli into the 9-member workspace with optional train isolation and zero external CLI crates.
 // DD:DQ-80 — Expose explicit subcommand CLI (run, detokenize, evaluate, serve, client) with consistent exit codes (0/1/2).
 // DD:DQ-81 — Expose optional train and convert subcommands behind the train feature and guide rebuild when disabled.
+// DD:DQ-84 — Return exit code 2 with --features train rebuild guidance when train or convert is invoked without feature train.
 // DD:rej:external-cli-parsers — Parse CLI arguments directly with pure safe Rust instead of external CLI parser crates.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]

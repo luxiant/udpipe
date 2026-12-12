@@ -2,6 +2,7 @@
 
 // DD:DQ-5 — Execute shared neural encoder once per batch via Model::annotate_batch.
 // DD:DQ-80 — Implement udpipe run with Pipeline, generic_tokenizer, immediate blocks, and UDPipe 2 inference overrides.
+// DD:DQ-84 — Enforce passthrough default, tokenizer precedence, wembedding mutual exclusion, TokenizerOnly rejection, document_id, and generic_tokenizer routing.
 // DD:F-1 — Reject invalid options, conflicting wembedding flags, and UDPipe 2 options on tokenizer-only models.
 
 use std::io::Write;

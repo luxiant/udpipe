@@ -2,6 +2,7 @@
 
 // DD:DQ-76 — Reuse UdpipeClient, ClientConfig, RequestEncoding, and ProcessRequest from udpipe_server.
 // DD:DQ-80 — Implement udpipe client supporting --list-models, /process, chunked batching, and --outfile templates.
+// DD:DQ-84 — Default --service to http://127.0.0.1:8080, support 3 encodings and shorthands, and enforce deterministic --list-models guards.
 // DD:F-1 — Reject invalid encoding names, conflicting --list-models arguments, and stdin + {} explicitly.
 
 use std::time::Duration;

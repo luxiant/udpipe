@@ -2,6 +2,7 @@
 
 // DD:DQ-68 — Connect offline UDPipe 2 conversion CLI to convert_udpipe2_dir_to_file and convert_udpipe2_npz_to_bundle.
 // DD:DQ-81 — Expose directory and --npz conversion modes with explicit ConvertReport summaries.
+// DD:DQ-84 — Require explicit --mappings-json for JSON mappings in --npz mode without silent fallback from mappings.pickle.
 // DD:F-1 — Reject missing required paths, conflicting flags, and ambiguous tokenizers without silent fallback.
 
 use std::fs;

@@ -1,6 +1,7 @@
 //! Shared file/stdin reading and `--outfile` `{}` template output utilities.
 
 // DD:DQ-80 — Implement shared --outfile {} template expansion and reject stdin + {} explicitly.
+// DD:DQ-84 — Preserve leading-dot stems via Path::file_stem and reject omitted or '-' stdin with '{}' using exit code 2.
 // DD:F-1 — Propagate file paths on I/O failures and prevent empty filenames on dotfiles.
 
 use std::fs::{self, File};

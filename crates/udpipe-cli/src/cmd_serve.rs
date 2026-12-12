@@ -6,6 +6,7 @@
 // DD:DQ-74 — Reuse ModelRegistryBuilder, ServerConfig, ServerLimits, and UdpipeServer from udpipe_server.
 // DD:DQ-78 — Share the canonical explicit-flag surface (--bind, --threads, --default-model, --model, limits, --wembedding-server).
 // DD:DQ-80 — Implement udpipe serve delegating to udpipe_server public APIs.
+// DD:DQ-84 — Bind via public udpipe_server APIs, flush listening banner to stderr, and wait in foreground via serve_until.
 // DD:F-1 — Reject positional argument tuples, unknown flags, and malformed model specs with exit code 2.
 
 use std::io::{self, Write};

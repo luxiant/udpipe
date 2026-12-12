@@ -59,6 +59,7 @@
 // DD:DQ-60 — Expose optional udpipe::train module gated behind the train feature.
 // DD:DQ-71 — Complete udpipe::train facade with bundle_pack and convert offline conversion APIs.
 // DD:DQ-82 — Finalize top-level facade re-exports (Udpipe2Manifest, JsonValue, METRIC_NAMES) and runnable doctests.
+// DD:DQ-84 — Promote Udpipe2Manifest, JsonValue, and METRIC_NAMES to crate root while keeping lower-level factories in submodules.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 

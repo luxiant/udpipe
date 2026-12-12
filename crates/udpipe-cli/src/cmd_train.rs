@@ -3,6 +3,7 @@
 // DD:DQ-56 — Gate all training CLI commands cleanly behind the optional train feature.
 // DD:DQ-69 — Connect train udpipe2 and train full to BundlePackager and train_and_package_bundle.
 // DD:DQ-81 — Map CLI flags 1:1 to GruTokenizerTrainerConfig, MultiwordSplitterTrainerConfig, Udpipe2TrainerConfig, and FullTrainConfig.
+// DD:DQ-84 — Include MultiwordSplitterTrainer by default with pack_tokenizer_udpipe_file, BundlePackager, and mutually exclusive full tokenizer options.
 // DD:F-1 — Validate training flags, device specs, and mutually exclusive options prior to training.
 
 use std::fs;
