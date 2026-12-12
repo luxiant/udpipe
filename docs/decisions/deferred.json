@@ -23,10 +23,10 @@
     "id": "O-3",
     "title": "체코어 PDT-C 모델용 선택적 morphodita 형태소 사전 조회 경계",
     "phase": "infra-1",
-    "status": "살아 있음",
-    "close_reason": null,
+    "status": "닫힘",
+    "close_reason": "소비",
     "trigger": "neural 아크에서 udpipe2.py의 ufal.morphodita 호출 경로를 실측하고 처리 범위를 확정할 때 소비한다.",
-    "summary": "체코어 PDT-C 모델에서 선택적으로 요구되는 morphodita 형태소 사전 조회 기능의 수용 방식과 바이너리 적재 범위를 neural 아크로 이연한다.",
+    "summary": "체코어 PDT-C 모델에서 선택적으로 요구되는 morphodita 형태소 사전 조회 기능의 수용 방식과 바이너리 적재 범위를 neural 아크로 이연한다. [neural-2에서 DQ-47(MorphoDictionary 트레이트, InMemoryMorphoDictionary 및 사후 중의성 해소 엔진) 구현으로 소비되어 닫힘.]",
     "rationale": "일반 다국어 UDPipe 2 모델에는 불필요한 특수 경로이므로 신경망 모델 구조 실측 이후 별도 판단이 필요하기 때문이다."
   },
   {

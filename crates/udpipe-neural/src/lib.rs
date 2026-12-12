@@ -11,11 +11,21 @@
 // DD:DQ-42 — Expose pure safe Rust Chu-Liu-Edmonds MST decoder.
 // DD:DQ-43 — Expose WEmbeddingProvider boundary and three built-in providers.
 // DD:DQ-44 — Maintain zero new external dependencies while exposing layer 4 neural modules.
+// DD:DQ-46 — Expose UDPipe 2 multi-task neural f32 inference network and weights.
+// DD:DQ-47 — Expose optional Czech PDT-C MorphoDiTa post-processing disambiguation module.
+// DD:DQ-48 — Expose dependency-free UDPipe Native Bundle v1 archive reader and writer.
+// DD:DQ-49 — Re-export neural-2 public types with zero new external dependencies.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
+/// Dependency-free `UDPipe Native Bundle` v1 archive reader and writer.
+pub mod bundle;
+/// Optional Czech PDT-C MorphoDiTa post-processing disambiguation boundary.
+pub mod morpho;
 /// Pure safe Rust Chu-Liu-Edmonds maximum spanning arborescence (MST) decoder.
 pub mod mst;
+/// UDPipe 2 multi-task neural `f32` inference engine and weight containers.
+pub mod network;
 /// Linear algebra, activation, softmax, embedding lookup, and Biaffine kernels.
 pub mod ops;
 /// TensorFlow `compat.v1`-compatible `LSTM` and `GRU` cell and bidirectional kernels.
@@ -25,8 +35,24 @@ pub mod tensor;
 /// Contextual word embedding provider boundary and built-in providers.
 pub mod wembedding;
 
+pub use bundle::{
+    BUNDLE_FORMAT_VERSION, BUNDLE_HEADER_BYTES, BUNDLE_MAGIC, BundleLimits,
+    DEFAULT_MAX_BUNDLE_JSON_BYTES, DEFAULT_MAX_BUNDLE_PAYLOAD_BYTES,
+    DEFAULT_MAX_BUNDLE_TENSOR_ELEMENTS, DEFAULT_MAX_BUNDLE_TENSORS,
+    DEFAULT_MAX_BUNDLE_TOKENIZER_BYTES, Udpipe2Bundle,
+};
+pub use morpho::{
+    InMemoryMorphoDictionary, MORPHO_DICTIONARY_FORMAT, MORPHO_DICTIONARY_VERSION,
+    MORPHO_UNKNOWN_LEMMA_LOGIT_MARGIN, MorphoAnalysis, MorphoDictionary, MorphoDisambiguation,
+    czech_lemma_id, disambiguate_sentence, disambiguate_token,
+};
 pub use mst::{
     MstOptions, MstResult, RootConstraint, chu_liu_edmonds, chu_liu_edmonds_with_options,
+};
+pub use network::{
+    BatchPrediction, ConsistentFeatsTable, DenseWeights, PARSER_TAG_EMBED_DIM, ParserTagEmbeddings,
+    ParserWeights, PredictOptions, RnnLayerWeights, SentencePrediction, TagHeadWeights,
+    Udpipe2Network, Udpipe2Weights,
 };
 pub use ops::{
     BiaffineArcWeights, BiaffineLabelWeights, add, add_bias, argmax_last_dim, biaffine_arc,

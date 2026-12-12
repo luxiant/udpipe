@@ -46,5 +46,11 @@
     "term": "TokenizerModel",
     "phase": "tokenizer-2",
     "definition": "기존 .udpipe 바이너리 파일에서 UdpipeContainer를 통해 토크나이저 섹션(Generic·Czech·Gru)과 선택적 MultiwordSplitter를 외부 변환 없이 직접 스트리밍 적재하고 udpipe_core::Tokenizer 및 ModelBackend를 구현하여 Pipeline과 연결하는 순수 Rust 토크나이저 모델 구조체이다."
+  },
+  {
+    "id": "term:morpho-dictionary",
+    "term": "MorphoDictionary",
+    "phase": "neural-2",
+    "definition": "체코어 PDT-C 모델 등에서 UDPipe 2 신경망 추론 직후 XPOS와 LEMMAS 로짓을 활용해 형태소 분석 후보의 중의성을 사후 해소하기 위해 형태소 분석 목록과 기본 표제어 ID를 제공하는 udpipe-neural의 Send + Sync 사전 조회 트레이트 경계이다."
   }
 ]

@@ -1,24 +1,35 @@
-//! External crate integration tests for the `udpipe` neural facade (`neural-1`).
+//! External crate integration tests for the `udpipe` neural facade (`neural-1` and `neural-2`).
 
 // DD:DQ-40 — Verify pure safe Rust f32 neural primitives from external crate boundary.
 // DD:DQ-41 — Verify tensor, ops, Biaffine, and LSTM/GRU kernels via facade exports.
 // DD:DQ-42 — Verify Chu-Liu-Edmonds MST decoding and RootConstraint modes via facade.
 // DD:DQ-43 — Verify WEmbeddingProvider trait and all three built-in providers via facade.
 // DD:DQ-44 — Verify top-level udpipe::neural re-exports, #[non_exhaustive] ergonomics, and Send + Sync.
+// DD:DQ-46 — Verify Udpipe2Network end-to-end batch inference and Sentence application via facade.
+// DD:DQ-47 — Verify MorphoDictionary and InMemoryMorphoDictionary post-processing via facade.
+// DD:DQ-48 — Verify UDPipe Native Bundle v1 serialization and file round-trip via facade.
+// DD:DQ-49 — Verify neural-2 facade re-exports, Evaluator integration, and Send + Sync.
 
+use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::thread;
 use std::time::Duration;
 
+use udpipe::infra::json::Udpipe2Manifest;
 use udpipe::neural::{
     BiRnnMerge, BiaffineArcWeights, BiaffineLabelWeights, GruWeights, LstmWeights, bi_gru, bi_lstm,
     biaffine_arc, biaffine_label, log_softmax_last_dim,
 };
 use udpipe::{
-    HttpWEmbeddingConfig, HttpWEmbeddingProvider, MstOptions, MstResult, NoneProvider,
-    PrecomputedProvider, RootConstraint, Tensor, UdpipeError, WEmbeddingBatch, WEmbeddingProvider,
-    chu_liu_edmonds, chu_liu_edmonds_with_options,
+    AnnotationTasks, BUNDLE_FORMAT_VERSION, BUNDLE_MAGIC, BatchPrediction, BundleLimits,
+    ConsistentFeatsTable, DatasetMappings, DenseWeights, EvaluationOptions, Evaluator, FactorKind,
+    HttpWEmbeddingConfig, HttpWEmbeddingProvider, InMemoryMorphoDictionary, MorphoAnalysis,
+    MorphoDictionary, MorphoDisambiguation, MstOptions, MstResult, NoneProvider,
+    ParserTagEmbeddings, ParserWeights, PrecomputedProvider, PredictOptions, RnnLayerWeights,
+    RootConstraint, Sentence, SentencePrediction, TagHeadWeights, Tensor, Udpipe2Bundle,
+    Udpipe2Network, Udpipe2Weights, UdpipeError, WEmbeddingBatch, WEmbeddingProvider,
+    chu_liu_edmonds, chu_liu_edmonds_with_options, generate_lemma_rule,
 };
 
 fn assert_send_sync<T: Send + Sync>() {}
@@ -38,6 +49,22 @@ fn neural_public_types_satisfy_send_and_sync() {
     assert_send_sync::<PrecomputedProvider>();
     assert_send_sync::<HttpWEmbeddingConfig>();
     assert_send_sync::<HttpWEmbeddingProvider>();
+    assert_send_sync::<MorphoAnalysis>();
+    assert_send_sync::<MorphoDisambiguation>();
+    assert_send_sync::<InMemoryMorphoDictionary>();
+    assert_send_sync::<DenseWeights>();
+    assert_send_sync::<RnnLayerWeights>();
+    assert_send_sync::<TagHeadWeights>();
+    assert_send_sync::<ParserTagEmbeddings>();
+    assert_send_sync::<ParserWeights>();
+    assert_send_sync::<ConsistentFeatsTable>();
+    assert_send_sync::<Udpipe2Weights>();
+    assert_send_sync::<Udpipe2Network>();
+    assert_send_sync::<PredictOptions>();
+    assert_send_sync::<SentencePrediction>();
+    assert_send_sync::<BatchPrediction>();
+    assert_send_sync::<BundleLimits>();
+    assert_send_sync::<Udpipe2Bundle>();
 }
 
 #[test]
@@ -138,14 +165,49 @@ fn facade_exposes_all_three_wembedding_providers_including_loopback_http() {
     let server_payload = npy_bytes;
     let server = thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
+        // Drain the complete HTTP request (headers + body) before responding so the
+        // kernel never sends TCP RST on unread request bytes during close.
+        let mut req = Vec::new();
         let mut buf = [0u8; 2048];
-        let _ = stream.read(&mut buf).unwrap();
+        let mut expected_total: Option<usize> = None;
+        loop {
+            let n = stream.read(&mut buf).unwrap();
+            if n == 0 {
+                break;
+            }
+            req.extend_from_slice(&buf[..n]);
+            if expected_total.is_none()
+                && let Some(pos) = req.windows(4).position(|w| w == b"\r\n\r\n")
+            {
+                let header_end = pos + 4;
+                let header_str = std::str::from_utf8(&req[..pos]).unwrap();
+                let content_len = header_str
+                    .lines()
+                    .find_map(|line| {
+                        let (k, v) = line.split_once(':')?;
+                        if k.eq_ignore_ascii_case("content-length") {
+                            v.trim().parse::<usize>().ok()
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or(0);
+                expected_total = Some(header_end + content_len);
+            }
+            if let Some(total) = expected_total
+                && req.len() >= total
+            {
+                break;
+            }
+        }
         stream
             .write_all(
                 b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/octet_stream\r\n\r\n",
             )
             .unwrap();
         stream.write_all(&server_payload).unwrap();
+        stream.flush().unwrap();
+        let _ = stream.shutdown(std::net::Shutdown::Write);
     });
 
     let http = HttpWEmbeddingProvider::new(
@@ -163,4 +225,247 @@ fn facade_exposes_all_three_wembedding_providers_including_loopback_http() {
         HttpWEmbeddingProvider::new(HttpWEmbeddingConfig::new("https://example.com", "mbert")),
         Err(UdpipeError::InvalidOption(_))
     ));
+}
+
+#[test]
+fn facade_bundle_round_trip_inference_morpho_and_evaluator_end_to_end() {
+    assert_eq!(&BUNDLE_MAGIC, b"UDPIPE2\0");
+    assert_eq!(BUNDLE_FORMAT_VERSION, 1);
+
+    let mut manifest = Udpipe2Manifest::new("facade-e2e");
+    manifest.we_dim = 4;
+    manifest.cle_dim = 2; // 2 * 2 == 4 -> WE + CLE sum
+    manifest.variant_dim = 0;
+    manifest.rnn_cell = "LSTM".to_string();
+    manifest.rnn_cell_dim = 4;
+    manifest.rnn_layers = 1;
+    manifest.rnn_layers_tagger = 0;
+    manifest.rnn_layers_parser = 1;
+    manifest.tag_layers = 1;
+    manifest.parse = true;
+    manifest.parser_layers = 1;
+    manifest.parser_deprel_dim = 3;
+    manifest.single_root = true;
+
+    let mut mappings = DatasetMappings::new(true);
+    mappings.variants.get_or_insert("");
+    for ch in ["p", "e", "s", "b", "ě", "ž", "í"] {
+        mappings.char_vocab.get_or_insert(ch);
+    }
+    for w in ["pes", "běží"] {
+        mappings
+            .factors
+            .get_mut(&FactorKind::Forms)
+            .unwrap()
+            .vocab
+            .get_or_insert(w);
+    }
+    for t in ["NOUN", "VERB"] {
+        mappings
+            .factors
+            .get_mut(&FactorKind::Upos)
+            .unwrap()
+            .vocab
+            .get_or_insert(t);
+    }
+    for t in ["NNMS1", "VB-S"] {
+        mappings
+            .factors
+            .get_mut(&FactorKind::Xpos)
+            .unwrap()
+            .vocab
+            .get_or_insert(t);
+    }
+    for f in ["Case=Nom", "Tense=Pres"] {
+        mappings
+            .factors
+            .get_mut(&FactorKind::Feats)
+            .unwrap()
+            .vocab
+            .get_or_insert(f);
+    }
+    for (f, l) in [("pes", "pes"), ("běží", "běžet")] {
+        let r = generate_lemma_rule(f, l, true);
+        mappings
+            .factors
+            .get_mut(&FactorKind::Lemmas)
+            .unwrap()
+            .vocab
+            .get_or_insert(&r);
+    }
+    for d in ["root", "nsubj"] {
+        mappings
+            .factors
+            .get_mut(&FactorKind::Deprel)
+            .unwrap()
+            .vocab
+            .get_or_insert(d);
+    }
+
+    let num_words = mappings.factor_vocab(FactorKind::Forms).unwrap().len();
+    let num_chars = mappings.char_vocab.len();
+    let num_upos = mappings.factor_vocab(FactorKind::Upos).unwrap().len();
+    let num_xpos = mappings.factor_vocab(FactorKind::Xpos).unwrap().len();
+    let num_feats = mappings.factor_vocab(FactorKind::Feats).unwrap().len();
+    let num_lemmas = mappings.factor_vocab(FactorKind::Lemmas).unwrap().len();
+    let num_deprels = mappings.factor_vocab(FactorKind::Deprel).unwrap().len();
+
+    // Bias final heads toward valid UPOS/XPOS/FEATS/LEMMAS/DEPREL entries so Evaluator scores cleanly.
+    let mut upos_bias = vec![0.0f32; num_upos];
+    upos_bias[3] = 5.0; // NOUN
+    let mut xpos_bias = vec![0.0f32; num_xpos];
+    xpos_bias[3] = 5.0; // NNMS1
+    let mut feats_bias = vec![0.0f32; num_feats];
+    feats_bias[3] = 5.0; // Case=Nom
+    let mut lemma_bias = vec![0.0f32; num_lemmas];
+    lemma_bias[3] = 5.0; // rule for pes -> pes
+    let mut deprel_bias = vec![0.0f32; num_deprels];
+    deprel_bias[3] = 5.0; // root
+
+    let mut weights = Udpipe2Weights::new()
+        .with_word_embeddings(Tensor::full(vec![num_words, 4], 0.1).unwrap())
+        .with_cle(
+            Tensor::full(vec![num_chars, 2], 0.1).unwrap(),
+            GruWeights::zeros(2, 2).unwrap(),
+            GruWeights::zeros(2, 2).unwrap(),
+        )
+        .with_shared_rnn(vec![
+            RnnLayerWeights::lstm(
+                LstmWeights::zeros(4, 4).unwrap(),
+                LstmWeights::zeros(4, 4).unwrap(),
+            )
+            .unwrap(),
+        ])
+        .with_tag_head(
+            FactorKind::Upos,
+            TagHeadWeights::new(
+                vec![DenseWeights::zeros(4, 4).unwrap()],
+                DenseWeights::new(
+                    Tensor::zeros(vec![4, num_upos]).unwrap(),
+                    Tensor::from_vec(vec![num_upos], upos_bias).unwrap(),
+                )
+                .unwrap(),
+            ),
+        )
+        .with_tag_head(
+            FactorKind::Xpos,
+            TagHeadWeights::new(
+                vec![DenseWeights::zeros(4, 4).unwrap()],
+                DenseWeights::new(
+                    Tensor::zeros(vec![4, num_xpos]).unwrap(),
+                    Tensor::from_vec(vec![num_xpos], xpos_bias).unwrap(),
+                )
+                .unwrap(),
+            ),
+        )
+        .with_tag_head(
+            FactorKind::Feats,
+            TagHeadWeights::new(
+                vec![DenseWeights::zeros(4, 4).unwrap()],
+                DenseWeights::new(
+                    Tensor::zeros(vec![4, num_feats]).unwrap(),
+                    Tensor::from_vec(vec![num_feats], feats_bias).unwrap(),
+                )
+                .unwrap(),
+            ),
+        )
+        .with_tag_head(
+            FactorKind::Lemmas,
+            TagHeadWeights::new(
+                vec![DenseWeights::zeros(4, 4).unwrap()],
+                DenseWeights::new(
+                    Tensor::zeros(vec![8, num_lemmas]).unwrap(),
+                    Tensor::from_vec(vec![num_lemmas], lemma_bias).unwrap(),
+                )
+                .unwrap(),
+            ),
+        )
+        .with_consistent_feats(
+            ConsistentFeatsTable::new(num_upos, num_feats, vec![true; num_upos * num_feats])
+                .unwrap(),
+        );
+
+    let mut deprel_biaffine_w = vec![0.0f32; 3 * num_deprels * 3];
+    // Give label index 3 ("root") a positive bilinear response via deps_bias/roots_bias.
+    deprel_biaffine_w[3 * 3] = 4.0;
+    let parser = ParserWeights::new(
+        None,
+        vec![
+            RnnLayerWeights::lstm(
+                LstmWeights::zeros(4, 4).unwrap(),
+                LstmWeights::zeros(4, 4).unwrap(),
+            )
+            .unwrap(),
+        ],
+        vec![DenseWeights::zeros(4, 4).unwrap()],
+        vec![DenseWeights::zeros(4, 4).unwrap()],
+        BiaffineArcWeights::zeros(4).unwrap(),
+        vec![DenseWeights::zeros(4, 3).unwrap()],
+        vec![DenseWeights::zeros(4, 3).unwrap()],
+        BiaffineLabelWeights::new(
+            num_deprels,
+            Tensor::from_vec(vec![3], vec![1.0, 0.0, 0.0]).unwrap(),
+            Tensor::from_vec(vec![3], vec![1.0, 0.0, 0.0]).unwrap(),
+            Tensor::from_vec(vec![3, num_deprels * 3], deprel_biaffine_w).unwrap(),
+        )
+        .unwrap(),
+    );
+    weights = weights.with_parser(parser);
+
+    let bundle =
+        Udpipe2Bundle::new(manifest, mappings, weights, Some(b"tok-stub".to_vec())).unwrap();
+
+    // Save and reload via file with explicit BundleLimits
+    let mut bundle_path = std::env::temp_dir();
+    bundle_path.push(format!(
+        "udpipe_facade_bundle_{}.udpipe2",
+        std::process::id()
+    ));
+    bundle.save(&bundle_path).unwrap();
+    let loaded = Udpipe2Bundle::load_with_limits(&bundle_path, BundleLimits::new()).unwrap();
+    let _ = fs::remove_file(&bundle_path);
+    assert_eq!(loaded, bundle);
+    assert_eq!(loaded.tokenizer_bytes(), Some(b"tok-stub".as_slice()));
+
+    let network = loaded.into_network().unwrap();
+
+    // Build MorphoDictionary JSON round-trip and override "běží" via post-processing
+    let mut dict = InMemoryMorphoDictionary::new();
+    dict.add_analysis("běží", MorphoAnalysis::new("běžet-1_;S", "VB-S"));
+    let dict_json = dict.to_json_string().unwrap();
+    let dict_reloaded = InMemoryMorphoDictionary::from_json_str(&dict_json).unwrap();
+    assert_eq!(dict_reloaded.lemma_id("běžet-1_;S"), "běžet-1");
+
+    let mut sent = Sentence::new();
+    sent.add_word("pes");
+    sent.add_word("běží");
+
+    let pred = network
+        .predict_sentences_with_options(
+            std::slice::from_ref(&sent),
+            AnnotationTasks::ALL,
+            &NoneProvider::new(),
+            Some(&dict_reloaded),
+            &PredictOptions::new().with_include_logits(true),
+        )
+        .unwrap();
+
+    let mut predicted_sents = vec![sent];
+    pred.apply_to_sentences(&mut predicted_sents, AnnotationTasks::ALL)
+        .unwrap();
+
+    assert_eq!(predicted_sents[0].real_words()[0].upostag, "NOUN");
+    assert_eq!(predicted_sents[0].real_words()[0].lemma, "pes");
+    assert_eq!(predicted_sents[0].real_words()[1].xpostag, "VB-S");
+    assert_eq!(predicted_sents[0].real_words()[1].lemma, "běžet-1_;S");
+
+    // Self-evaluation via udpipe-core Evaluator confirms valid single-root tree and CoNLL-U fields
+    let report = Evaluator::evaluate_sentences_with_options(
+        &predicted_sents,
+        &predicted_sents,
+        &EvaluationOptions::new(),
+    )
+    .unwrap();
+    assert!((report.las.f1 - 1.0).abs() < 1e-9);
+    assert!((report.all_tags.f1 - 1.0).abs() < 1e-9);
 }

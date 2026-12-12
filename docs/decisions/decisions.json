@@ -528,5 +528,53 @@
       "udpipe-neural",
       "udpipe-core"
     ]
+  },
+  {
+    "id": "DQ-46",
+    "title": "UDPipe 2 다중 태스크 신경망 f32 추론 엔진(Udpipe2Network·Udpipe2Weights) 계약",
+    "phase": "neural-2",
+    "status": "확정",
+    "summary": "crates/udpipe-neural/src/network.rs에 Udpipe2Network(Send + Sync, #[non_exhaustive]), 정규 f32 가중치 집합 Udpipe2Weights(#[non_exhaustive]), 그리고 문장 배치 추론 출력 구조체를 구현한다. neural-1의 tensor, ops, rnn, mst, wembedding 모듈 위에 udpipe2.py의 정본 추론 경로를 조합하여 인덱스 0 가상 <root>(ROOT_ID = 2, 컨텍스트 임베딩 영벡터) 선행 부착, 단어 임베딩(we_dim), 배치 내 고유 문자 시퀀스 중복 제거 후 양방향 GRU(cle_dim) 최종 상태 연결(BiRnnMerge::Concat) 및 복원, 조건부 결합(2 * cle_dim == we_dim이면 합산, 그 외에는 연결), 다중 변종(variants > 1) 브로드캐스트, 컨텍스트 임베딩 결합, 공유 BiRNN(rnn_layers층, BiRnnMerge::Sum, i >= 1 층간 잔차) 배치당 1회 실행을 수행한다. 이어서 활성화된 AnnotationTasks에 따라 태거 헤드(선택적 rnn_layers_tagger, 각 태그별 tag_layers회 잔차 tanh 밀집층, LEMMAS의 cle_inputs[:, 1:] 추가 연결, 선택적 consistent_feats 불리언 행렬 재선택, udpipe_core::lemma::apply_lemma_rule 복원)와 파서 헤드(rnn_layers == 0 특수 예측 태그 임베딩 경로, rnn_layers_parser층 BiRNN, Arc Biaffine + log_softmax + chu_liu_edmonds_with_options, 확정 heads 기반 Deprel Biaffine)를 선택적으로 디코딩한다. 세부 경계 조건(rnn_layers == 0 단독 파싱 처리, tags 매니페스트 파싱, 차원 정합성 검증)은 neural-2 STOP-0 원본 실측 결과와 일치시킨다.",
+    "rationale": "원본 udpipe2.py의 다중 태스크 공유 인코더 아키텍처를 외부 머신러닝 프레임워크 없이 순수 안전 Rust f32 추론 엔진으로 충실히 구현하고 DQ-5의 배치당 1회 공유 인코더 계약을 달성하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-47",
+    "title": "체코어 PDT-C 선택적 morphodita 사후 중의성 해소 경계(MorphoDictionary) 확정 및 O-3 소비 닫힘 계약",
+    "phase": "neural-2",
+    "status": "확정",
+    "summary": "crates/udpipe-neural/src/morpho.rs에 MorphoAnalysis(lemma, tag, #[non_exhaustive]), MorphoDictionary: Send + Sync 트레이트, 결정론적 BTreeMap 기반 InMemoryMorphoDictionary(#[non_exhaustive], 메모리 및 JSON 적재 지원), 그리고 udpipe2.py의 XPOS·LEMMAS 로짓 기반 사후 중의성 해소 엔진을 순수 안전 Rust로 구현해 Udpipe2Network에 선택적으로 연결한다. UDPipe 1 레거시 C++ .dict 압축 오토마타 바이너리 디코더를 Rust 런타임에 직접 포팅하는 안은 rej:udpipe1-tagger-parser 경계에 따라 배제하고, MorphoDictionary 트레이트와 InMemoryMorphoDictionary로 체코어 PDT-C 수용 범위를 완결함으로써 이연 항목 O-3을 소비 닫힘으로 처분한다. 사전 미등록어·단일 분석·다중 분석 분기, lemma_id 절단 규칙, _gen_lemma_rule 호출 인자, 그리고 tag_logits 임계값 경계는 neural-2 STOP-0 원본 실측 결과와 일치시킨다.",
+    "rationale": "neural-1 STOP-0 실측에서 확인된 morphodita 사후 중의성 해소 역할을 레거시 C++ 사전 바이너리 부채 없이 순수 안전 Rust 트레이트 경계로 완결하고 O-3을 닫기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-48",
+    "title": "무의존성 UDPipe Native Bundle v1 포맷 사양 및 순수 안전 Rust 로더·라이터(Udpipe2Bundle) 계약",
+    "phase": "neural-2",
+    "status": "확정",
+    "summary": "crates/udpipe-neural/src/bundle.rs에 Python pickle과 TensorFlow 체크포인트를 대체하는 단일 파일 바이너리 아카이브 Udpipe2Bundle(#[non_exhaustive], Send + Sync)과 OOM 방어용 BundleLimits(#[non_exhaustive])를 udpipe_infra::binary 및 udpipe_infra::hash 기반의 순수 안전 Rust로 구현한다. 포맷 v1은 8바이트 매직(b\"UDPIPE2\\0\"), 명시적 포맷 버전(u32 = 1), 전체 페이로드 무결성 검증용 64비트 FNV-1a 체크섬, Udpipe2Manifest JSON, DatasetMappings JSON, 선택적 비압축 consistent_feats 불리언 행렬([num_upos, num_feats]), 선택적 내장 .udpipe 토크나이저 바이트(Option<Vec<u8>>), 그리고 사전순 정렬된 정규 f32 텐서 디렉토리 및 리틀 엔디안 IEEE 754 f32 가중치 블롭으로 구성한다. Udpipe2Bundle v1의 정규 텐서 이름과 축 배치 스키마는 udpipe-neural이 단일 정본으로 소유하며 후속 training 아크(crates/udpipe-train, candle 백엔드)가 동일한 스키마로 가중치를 내보내도록 정렬한다. 오프라인 1회 변환 도구가 함께 묶여 있는 O-2는 training 아크에서 정식 변환 도구를 완성할 때까지 살아 있음 상태를 유지한다.",
+    "rationale": "DQ-8, DQ-14, DQ-40, term:udpipe-bundle에 부합하는 자기 서술적 무의존성 f32 모델 아카이브를 확립하고 후속 neural-3 통합 Model 적재 및 training 아크 패키징의 단일 계약을 고정하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
+  },
+  {
+    "id": "DQ-49",
+    "title": "neural-2 신규 외부 의존성 0건 유지, numpy 레퍼런스 수치 패리티 교차 검증 및 최상위 파사드 2차 재노출 계약",
+    "phase": "neural-2",
+    "status": "확정",
+    "summary": "neural-2에서도 루트 [workspace.dependencies]에 신규 외부 크레이트를 추가하지 않고 crates/udpipe-neural을 표준 라이브러리, 워크스페이스 내부 크레이트, 기존 승인 크레이트(serde, serde_json, 내부 격리)만으로 구현한다. 호스트 Python 3.13.13 + numpy 2.4.4로 /tmp 전용 임시 디렉토리에서 udpipe2.py의 순전파 수식과 morphodita 사후 중의성 해소 로직을 줄 단위로 재현한 레퍼런스 스크립트를 실행해 합성 소형 모델(LSTM·GRU, WE+CLE 합산·연결, 다중 변종, 컨텍스트 임베딩, rnn_layers == 0 특수 파서, consistent_feats, morphodita 사후 해소)에 대한 레이어별 로짓(max abs diff < 1e-5)과 최종 예측 1:1 일치를 교차 검증한 뒤 임시 디렉토리를 삭제한다. 최상위 udpipe 파사드(src/lib.rs)에 Udpipe2Network, Udpipe2Weights, Udpipe2Bundle, BundleLimits, MorphoDictionary, MorphoAnalysis, InMemoryMorphoDictionary 등 neural-2 핵심 공개 기호를 재노출하고 tests/neural_facade.rs 확장, docs/architecture.md 및 GEMINI.md 갱신, cargo xtask ci 5단계 통과, 그리고 cargo test --workspace --release 통과를 neural-2 완료 기준으로 삼는다.",
+    "rationale": "DQ-14의 순수 안전 Rust 우선 원칙을 지키면서 UDPipe 2 추론 엔진과 네이티브 번들 포맷의 수치·직렬화 정확성을 실측 검증하고 후속 neural-3 통합 Model 계층의 기준선을 확정하기 위함이다.",
+    "affected_crates": [
+      "udpipe-neural",
+      "udpipe"
+    ]
   }
 ]

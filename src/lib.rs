@@ -13,6 +13,7 @@
 // DD:DQ-33 — Re-export udpipe-tokenizer facade and promote top-level new_input_format.
 // DD:DQ-38 — Re-export GruTokenizer, MultiwordSplitter, TokenizerModel, and MultiwordExpander at top-level facade.
 // DD:DQ-44 — Re-export udpipe-neural tensor, MST decoder, and WEmbeddingProvider APIs at top-level facade.
+// DD:DQ-49 — Re-export neural-2 network, morpho disambiguation, and native bundle v1 APIs at top-level facade.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
@@ -28,9 +29,13 @@ pub use udpipe_infra::{
     UdpipeError, UdpipeResult,
 };
 pub use udpipe_neural::{
-    HttpWEmbeddingConfig, HttpWEmbeddingProvider, MstOptions, MstResult, NoneProvider,
-    PrecomputedProvider, RootConstraint, Tensor, TensorView, WEmbeddingBatch, WEmbeddingProvider,
-    chu_liu_edmonds, chu_liu_edmonds_with_options,
+    BUNDLE_FORMAT_VERSION, BUNDLE_MAGIC, BatchPrediction, BundleLimits, ConsistentFeatsTable,
+    DenseWeights, HttpWEmbeddingConfig, HttpWEmbeddingProvider, InMemoryMorphoDictionary,
+    MorphoAnalysis, MorphoDictionary, MorphoDisambiguation, MstOptions, MstResult, NoneProvider,
+    ParserTagEmbeddings, ParserWeights, PrecomputedProvider, PredictOptions, RnnLayerWeights,
+    RootConstraint, SentencePrediction, TagHeadWeights, Tensor, TensorView, Udpipe2Bundle,
+    Udpipe2Network, Udpipe2Weights, WEmbeddingBatch, WEmbeddingProvider, chu_liu_edmonds,
+    chu_liu_edmonds_with_options,
 };
 pub use udpipe_tokenizer::{
     CzechTokenizer, Detokenizer, GenericTokenizer, GruCellWeights, GruMatrix, GruTokenizer,
