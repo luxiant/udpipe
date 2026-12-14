@@ -174,6 +174,7 @@
 // DD:DQ-84 — Promote Udpipe2Manifest, JsonValue, and METRIC_NAMES to crate root while keeping lower-level factories in submodules.
 // DD:DQ-85 — Rename top-level public facade crate and workspace dependencies to the udpipe-resf namespace.
 // DD:DQ-90 — Organize crate root into five docs.rs sections with runnable/no_run doctests and migration guidance.
+// DD:DQ-94 — Finalize release-2 v1.0.0 packaging exclude, single LICENSE, metadata, and public doc audit contracts.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 

@@ -8,6 +8,7 @@
 // DD:DQ-85 — Update xtask CI feature flags and dependency tree checks to the udpipe-resf namespace.
 // DD:DQ-87 — Expand cargo xtask ci to 10 stages with explicit default/train doctest runs, RUSTDOCFLAGS=-D warnings, and dual udpipe-resf/udpipe-resf-cli tree isolation.
 // DD:DQ-89 — Finalize release-1 10-stage CI contract with explicit default/train cargo test --doc stages and dual tree isolation.
+// DD:DQ-94 — Align xtask collapsible_if style with rust-version 1.95 and finalize release-2 10-stage CI baseline.
 #![deny(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
