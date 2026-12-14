@@ -27,7 +27,26 @@ pub const PLAINTEXT_NORMALIZED_SPACES: &str = "normalized_spaces";
 /// Vertical output paragraph separator option flag (`"paragraphs"`).
 pub const VERTICAL_PARAGRAPHS: &str = "paragraphs";
 
-/// Streaming sentence writer trait aligned with `ufal.udpipe.OutputFormat`.
+// DD:DQ-90 — Document OutputFormat trait contract and runnable example.
+/// Writes [`Sentence`] records incrementally to a byte stream or UTF-8 string.
+///
+/// Corresponds to `ufal.udpipe.OutputFormat`. Implementations are [`Send`] and track
+/// document-level formatting state finalized by [`OutputFormat::finish_document`].
+///
+/// # Examples
+///
+/// ```rust
+/// use udpipe_resf_core::{Sentence, new_output_format};
+///
+/// # fn main() -> udpipe_resf_infra::UdpipeResult<()> {
+/// let mut sentence = Sentence::new();
+/// sentence.add_word("Hello");
+/// let mut writer = new_output_format("horizontal")?;
+/// let out = writer.write_sentences_to_string(&[sentence])?;
+/// assert_eq!(out.trim(), "Hello");
+/// # Ok(())
+/// # }
+/// ```
 pub trait OutputFormat: Send {
     /// Serializes a single [`Sentence`] to `writer`.
     fn write_sentence(&mut self, sentence: &Sentence, writer: &mut dyn Write) -> UdpipeResult<()>;
@@ -64,9 +83,33 @@ fn bytes_to_utf8_string(buf: Vec<u8>) -> UdpipeResult<String> {
     String::from_utf8(buf).map_err(|err| UdpipeError::Unicode(err.to_string()))
 }
 
-/// Creates a streaming [`OutputFormat`] from a UDPipe specification string:
-/// `"conllu"`, `"epe"`, `"matxin"`, `"horizontal"`, `"plaintext"`, or `"vertical"`
-/// (optionally followed by `=<named_values>`).
+// DD:DQ-90 — Document new_output_format 6-format contract, arguments, errors, and runnable example.
+/// Creates a streaming [`OutputFormat`] from a UDPipe format specification string.
+///
+/// # Arguments
+///
+/// * `name` — One of `"conllu"`, `"epe"`, `"matxin"`, `"horizontal"`, `"plaintext"`, or
+///   `"vertical"`, optionally followed by `=<named_values>`.
+///
+/// # Errors
+///
+/// Returns [`UdpipeError::InvalidOption`] if `name` specifies an unknown output format
+/// or contains invalid option keys.
+///
+/// # Examples
+///
+/// ```rust
+/// use udpipe_resf_core::{Sentence, new_output_format};
+///
+/// # fn main() -> udpipe_resf_infra::UdpipeResult<()> {
+/// let mut sentence = Sentence::new();
+/// sentence.add_word("Prague");
+/// let mut writer = new_output_format("plaintext")?;
+/// let text = writer.write_sentences_to_string(&[sentence])?;
+/// assert_eq!(text.trim(), "Prague");
+/// # Ok(())
+/// # }
+/// ```
 pub fn new_output_format(name: &str) -> UdpipeResult<Box<dyn OutputFormat>> {
     let (format_name, options) = match name.split_once('=') {
         Some((fmt, opts)) => (fmt, opts),

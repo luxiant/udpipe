@@ -28,7 +28,25 @@ const CONLLU_COLUMNS: [&str; 10] = [
     "ID", "FORM", "LEMMA", "UPOS", "XPOS", "FEATS", "HEAD", "DEPREL", "DEPS", "MISC",
 ];
 
-/// Streaming sentence reader trait aligned with `ufal.udpipe.InputFormat`.
+// DD:DQ-90 — Document InputFormat trait contract and runnable CoNLL-U streaming example.
+/// Reads sentences incrementally from a text buffer or token stream.
+///
+/// Corresponds to `ufal.udpipe.InputFormat`. Implementations are [`Send`] and hold
+/// per-document streaming state reset via [`InputFormat::reset_document`].
+///
+/// # Examples
+///
+/// ```rust
+/// use udpipe_resf_core::new_input_format;
+///
+/// # fn main() -> udpipe_resf_infra::UdpipeResult<()> {
+/// let mut reader = new_input_format("conllu")?;
+/// let sentences = reader.read_sentences("1\tHello\thello\tINTJ\t_\t_\t0\troot\t_\t_\n\n")?;
+/// assert_eq!(sentences.len(), 1);
+/// assert_eq!(sentences[0].words[1].form, "Hello");
+/// # Ok(())
+/// # }
+/// ```
 pub trait InputFormat: Send {
     /// Resets document-level counters and sets the optional document identifier.
     fn reset_document(&mut self, id: Option<&str>);
@@ -51,6 +69,10 @@ pub trait InputFormat: Send {
     }
 
     /// Reads all remaining sentences from `text` into a vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UdpipeError::Format`] if `text` contains malformed input for this format.
     fn read_sentences(&mut self, text: &str) -> UdpipeResult<Vec<Sentence>> {
         self.set_text(text);
         let mut sentences = Vec::new();
@@ -66,13 +88,34 @@ pub trait InputFormat: Send {
 }
 
 // DD:DQ-24 — Route generic_tokenizer to UdpipeError::Model, reject unknown formats/options, and preserve FORM/LEMMA underscores.
-/// Creates a streaming [`InputFormat`] from a UDPipe format specification string
-/// such as `"conllu"`, `"conllu=v1"`, `"horizontal"`, or `"vertical"`.
+// DD:DQ-90 — Document Layer 2 new_input_format contract, error variants, and Layer 3 boundary.
+/// Creates a streaming [`InputFormat`] from a Layer 2 format specification string.
 ///
-/// Passing `"generic_tokenizer"` returns [`UdpipeError::Model`] because tokenizer
-/// implementations reside in the downstream `udpipe-resf-tokenizer` crate. Unknown
-/// formats (including `"plaintext"`) and unknown option keys return
-/// [`UdpipeError::InvalidOption`].
+/// # Arguments
+///
+/// * `name` — Format identifier (`"conllu"`, `"horizontal"`, or `"vertical"`), optionally
+///   followed by `=<named_values>` (for example `"conllu=v1"` or `"conllu=v2"`).
+///
+/// # Errors
+///
+/// * Returns [`UdpipeError::Model`] when `name` specifies `"generic_tokenizer"`, because
+///   rule and neural tokenizers live in `udpipe-resf-tokenizer` (use
+///   `udpipe_resf::new_input_format` or `udpipe_resf_tokenizer::new_input_format` instead).
+/// * Returns [`UdpipeError::InvalidOption`] if the format name (such as `"plaintext"`) or
+///   any option key is unknown or malformed.
+///
+/// # Examples
+///
+/// ```rust
+/// use udpipe_resf_core::new_input_format;
+///
+/// # fn main() -> udpipe_resf_infra::UdpipeResult<()> {
+/// let mut reader = new_input_format("horizontal")?;
+/// let sentences = reader.read_sentences("Hello world\n")?;
+/// assert_eq!(sentences[0].real_words().len(), 2);
+/// # Ok(())
+/// # }
+/// ```
 pub fn new_input_format(name: &str) -> UdpipeResult<Box<dyn InputFormat>> {
     let (format_name, options) = match name.split_once('=') {
         Some((fmt, opts)) => (fmt, opts),

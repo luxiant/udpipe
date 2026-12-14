@@ -4,6 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+description = "Pure safe Rust rule and GRU neural tokenizers, multiword splitter, .udpipe tokenizer backend, and detokenizer for udpipe-resf"
+keywords = ["nlp", "udpipe", "tokenizer", "detokenizer", "gru"]
+categories = ["text-processing", "algorithms"]
 
 [dependencies]
 udpipe-resf-core.workspace = true

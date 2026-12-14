@@ -140,7 +140,22 @@ pub trait TokenMisc {
     }
 }
 
-/// A syntactic word (or the virtual root at `id == 0`) in a [`Sentence`].
+/// Represents a syntactic word (or the virtual root at `id == 0`) inside a [`Sentence`].
+///
+/// Corresponds to `ufal.udpipe.Word`. Real words use 1-based `id` values matching
+/// their index in [`Sentence::words`]; `words[0]` is reserved for the virtual root
+/// created by [`Word::root`].
+///
+/// # Examples
+///
+/// ```rust
+/// use udpipe_resf_core::Word;
+///
+/// let mut word = Word::new(1, "Prague");
+/// word.lemma = "Prague".to_string();
+/// word.upostag = "PROPN".to_string();
+/// assert_eq!(word.head_id_i32(), -1);
+/// ```
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Word {
@@ -231,7 +246,10 @@ impl TokenMisc for Word {
     }
 }
 
-/// A CoNLL-U multiword token spanning an inclusive range `[id_first, id_last]`.
+/// Represents a CoNLL-U multiword token spanning the inclusive range `id_first..=id_last`.
+///
+/// Corresponds to `ufal.udpipe.MultiwordToken` (including CoNLL-U v2 `feats` support
+/// for annotations such as `Typo=Yes`).
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MultiwordToken {
@@ -280,7 +298,9 @@ impl TokenMisc for MultiwordToken {
     }
 }
 
-/// A CoNLL-U v2 empty node (`<id>.<index>`) for ellipsis representation.
+/// Represents a CoNLL-U v2 empty node (`<id>.<index>`) used for ellipsis in enhanced dependencies.
+///
+/// Corresponds to `ufal.udpipe.EmptyNode`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmptyNode {
@@ -322,7 +342,30 @@ impl EmptyNode {
     }
 }
 
-/// Lossless CoNLL-U sentence container with a virtual root at `words[0]`.
+// DD:DQ-90 — Document Sentence invariants (virtual root at words[0], 1-based IDs) and runnable example.
+/// Stores a lossless CoNLL-U sentence with a virtual root node at `words[0]`.
+///
+/// Corresponds to `ufal.udpipe.Sentence`. Syntactic words occupy `words[1..]` with
+/// 1-based `id` values (`words[k].id == k`), while [`Sentence::real_words`] returns
+/// the slice of syntactic words without the virtual root. Multiword tokens, empty
+/// nodes, and raw comment lines are preserved verbatim across CoNLL-U round-trips.
+///
+/// # Examples
+///
+/// ```rust
+/// use udpipe_resf_core::Sentence;
+///
+/// # fn main() -> udpipe_resf_infra::UdpipeResult<()> {
+/// let mut sentence = Sentence::new();
+/// sentence.add_word("Hello");
+/// sentence.add_word("world");
+/// sentence.set_head(1, Some(0), "root")?;
+/// sentence.set_head(2, Some(1), "vocative")?;
+/// assert_eq!(sentence.real_words().len(), 2);
+/// assert_eq!(sentence.words[1].head, Some(0));
+/// # Ok(())
+/// # }
+/// ```
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sentence {

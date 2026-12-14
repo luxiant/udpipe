@@ -1,14 +1,30 @@
-//! Core domain types, I/O formats, and unidirectional pipeline contracts for UDPipe.
+//! Core Layer 2 domain types, streaming I/O formats, pipeline contracts, and evaluation
+//! for `udpipe-resf`.
 //!
-//! This layer depends strictly on `udpipe-resf-infra` and defines the lossless sentence
-//! model, streaming input/output format traits, and batch-aligned pipeline
-//! orchestration traits shared by downstream tokenizer and neural crates.
+//! Depends strictly on `udpipe-resf-infra` and defines the lossless CoNLL-U sentence
+//! model, streaming format traits, batch-aligned pipeline traits, lemma edit-script
+//! rules, UDPipe 2 dataset encoding, and the official 13-metric Universal Dependencies
+//! evaluator. Most callers should use the top-level `udpipe-resf` facade crate, which
+//! re-exports these modules under `udpipe_resf::core`.
+//!
+//! # Modules
+//!
+//! | Module | Responsibility |
+//! | --- | --- |
+//! | [`dataset`] | UDPipe 2 factor vocabularies, sentence encoding, and length-bucket micro-batching |
+//! | [`evaluator`] | Official 13-metric Universal Dependencies CoNLL-18 / UDPipe 2 [`Evaluator`] |
+//! | [`input_format`] | Streaming [`InputFormat`] trait and `conllu`, `horizontal`, and `vertical` readers |
+//! | [`lemma`] | Edit-script lemma rule generation and application |
+//! | [`output_format`] | Streaming [`OutputFormat`] trait and 6 text/treebank writers |
+//! | [`pipeline`] | `Send + Sync` single-batch [`Pipeline`] and [`ModelBackend`] traits |
+//! | [`sentence`] | Lossless [`Sentence`], [`Word`], [`MultiwordToken`], [`EmptyNode`], and [`TokenMisc`] |
 
 // DD:DQ-1 — Establish udpipe-core as Layer 2 crate with deny(unsafe_code).
 // DD:DQ-14 — Inherit workspace time-neutral lints and #[non_exhaustive] discipline.
 // DD:DQ-20 — Expose lossless sentence data model crate in unidirectional hierarchy.
 // DD:DQ-23 — Keep udpipe-core free of new external crates and isolate serde internally.
 // DD:DQ-28 — Register core-2 lemma, dataset, and evaluator modules without adding external crates.
+// DD:DQ-90 — Document Layer 2 module navigation and facade relationship for docs.rs.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 

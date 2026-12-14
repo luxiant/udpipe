@@ -1,15 +1,40 @@
-//! Unified pure safe Rust command-line interface library (`udpipe_resf_cli`) for UDPipe.
+//! Unified Layer 6 command-line interface library (`udpipe_resf_cli`) backing the
+//! `udpipe-resf` binary.
 //!
-//! Provides the testable library layer backing the standalone `udpipe-resf` binary with
-//! zero new external dependencies and optional `train` feature isolation:
-//! - Default inference subcommands: `run`, `detokenize`, `evaluate`, `serve`, `client`
-//! - Optional `train` feature subcommands: `train`, `convert`
+//! Depends on `udpipe-resf` and `udpipe-resf-server` with pure safe Rust argument
+//! parsing and optional `train` feature isolation. Default builds include inference,
+//! evaluation, and REST subcommands only (`run`, `detokenize`, `evaluate`, `serve`,
+//! `client`); enabling `train` adds `train` and `convert`.
+//!
+//! # Feature Flags
+//!
+//! | Feature | Default | Enabled Subcommands | Dependency Impact |
+//! | --- | --- | --- | --- |
+//! | `default` | Yes | `run`, `detokenize`, `evaluate`, `serve`, `client` | Pure inference (`udpipe-resf-train` and `candle-core` excluded) |
+//! | `train` | No | Adds `train` and `convert` | Enables `udpipe-resf/train` |
+//! | `train-cuda` | No | CUDA GPU acceleration for `train` | Enables `train` and `udpipe-resf/train-cuda` |
+//! | `train-metal` | No | Apple Metal acceleration for `train` | Enables `train` and `udpipe-resf/train-metal` |
+//!
+//! # Modules
+//!
+//! | Module | Responsibility |
+//! | --- | --- |
+//! | [`args`] | Pure safe Rust CLI argument cursor and structured [`CliError`] |
+//! | [`cmd_client`] | `udpipe-resf client` REST query handler |
+//! | `cmd_convert` *(feature `train`)* | `udpipe-resf convert` offline TF v2 / `.npz` converter handler |
+//! | [`cmd_detokenize`] | `udpipe-resf detokenize` `SpaceAfter=No` restoration handler |
+//! | [`cmd_evaluate`] | `udpipe-resf evaluate` 13-metric UD evaluation handler |
+//! | [`cmd_run`] | `udpipe-resf run` inference pipeline handler |
+//! | [`cmd_serve`] | `udpipe-resf serve` HTTP/1.1 REST server launcher |
+//! | `cmd_train` *(feature `train`)* | `udpipe-resf train` (`tokenizer`, `udpipe2`, `full`) handler |
+//! | [`io_util`] | `--outfile {}` template resolution and file/stdin I/O helpers |
 
 // DD:DQ-79 — Incorporate crates/udpipe-cli into the 9-member workspace with optional train isolation and zero external CLI crates.
 // DD:DQ-80 — Expose explicit subcommand CLI (run, detokenize, evaluate, serve, client) with consistent exit codes (0/1/2).
 // DD:DQ-81 — Expose optional train and convert subcommands behind the train feature and guide rebuild when disabled.
 // DD:DQ-84 — Return exit code 2 with --features train rebuild guidance when train or convert is invoked without feature train.
 // DD:DQ-85 — Rename unified CLI crate to udpipe-resf-cli (library udpipe_resf_cli) and binary to udpipe-resf.
+// DD:DQ-90 — Document Layer 6 CLI feature flags, module navigation, and facade relationship for docs.rs.
 // DD:rej:external-cli-parsers — Parse CLI arguments directly with pure safe Rust instead of external CLI parser crates.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]

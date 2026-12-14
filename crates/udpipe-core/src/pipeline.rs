@@ -232,11 +232,42 @@ enum InputSpec {
     Format(String),
 }
 
-/// Thread-safe (`Send + Sync`) UDPipe processing pipeline orchestrator.
+// DD:DQ-90 — Document Pipeline thread safety, determinism, upstream differences, and runnable example.
+/// Orchestrates tokenization, batch neural annotation, and formatted output over a [`ModelBackend`].
 ///
-/// Validates input/output formats, options, and backend capabilities up front in
-/// [`Pipeline::new`], and creates fresh streaming readers/writers on every
-/// [`Pipeline::process`] call so a single `Pipeline` can be shared across threads.
+/// Corresponds to `ufal.udpipe.Pipeline`. Formats, options, and backend capabilities are
+/// validated eagerly in [`Pipeline::new`]. Each call to [`Pipeline::process`] or
+/// [`Pipeline::process_to_writer`] allocates fresh streaming reader/writer instances.
+///
+/// # Thread Safety
+///
+/// `Pipeline` is `Send + Sync` whenever its borrowed [`ModelBackend`] is `Send + Sync`,
+/// allowing one configured pipeline to process independent inputs concurrently across threads.
+///
+/// # Determinism
+///
+/// Given a deterministic backend, identical inputs produce byte-identical outputs regardless
+/// of concurrent callers.
+///
+/// # Differences from Upstream
+///
+/// Unlike C++/Python `ufal.udpipe.Pipeline`, errors return [`UdpipeResult`] instead of
+/// populating a mutable `ProcessingError` parameter, and tagging plus dependency parsing
+/// execute in a single [`ModelBackend::annotate_batch`] pass per batch.
+///
+/// # Examples
+///
+/// ```rust
+/// use udpipe_resf_core::{NoopModelBackend, Pipeline};
+///
+/// # fn main() -> udpipe_resf_infra::UdpipeResult<()> {
+/// let backend = NoopModelBackend;
+/// let pipeline = Pipeline::new(&backend, "horizontal", Pipeline::NONE, Pipeline::NONE, "vertical")?;
+/// let vertical = pipeline.process("Hello world\n")?;
+/// assert_eq!(vertical, "Hello\nworld\n\n");
+/// # Ok(())
+/// # }
+/// ```
 pub struct Pipeline<'a> {
     model: &'a dyn ModelBackend,
     input: InputSpec,
@@ -254,16 +285,26 @@ impl<'a> Pipeline<'a> {
     pub const NONE: &'static str = "none";
 
     // DD:DQ-24 — Eagerly validate backend capabilities in Pipeline::new and keep Pipeline Send + Sync with immediate block splitting.
+    // DD:DQ-90 — Document Pipeline::new arguments and exact error variants.
     /// Constructs and eagerly validates a UDPipe [`Pipeline`].
     ///
-    /// - `input`: `""` defaults to `"conllu"`; `"tokenize"`, `"tokenizer"`, and
-    ///   `"tokenizer=<opts>"` delegate to `model.new_tokenizer`; any other value
-    ///   is parsed via [`new_input_format`].
-    /// - `tagger` / `parser`: [`Self::NONE`] disables the stage; any other value
-    ///   is parsed with [`NamedValues::parse`] and activates the corresponding
-    ///   [`AnnotationTasks`] flags.
-    /// - `output`: `""` defaults to `"conllu"`; any other value is validated via
+    /// # Arguments
+    ///
+    /// * `model` — Backend providing optional tokenization and annotation.
+    /// * `input` — `""` defaults to `"conllu"`; `"tokenize"`, `"tokenizer"`, and
+    ///   `"tokenizer=<opts>"` delegate to [`ModelBackend::new_tokenizer`]; any other value
+    ///   is validated through [`new_input_format`].
+    /// * `tagger` / `parser` — [`Self::NONE`] disables the stage; [`Self::DEFAULT`] or a
+    ///   [`NamedValues`] option string activates the corresponding [`AnnotationTasks`] flags.
+    /// * `output` — `""` defaults to `"conllu"`; any other value is validated via
     ///   [`new_output_format`].
+    ///
+    /// # Errors
+    ///
+    /// * Returns [`UdpipeError::InvalidOption`] if `input`, `tagger`, `parser`, or `output`
+    ///   contains an unrecognized format or malformed option syntax.
+    /// * Returns [`UdpipeError::Model`] if tokenization or annotation tasks are requested
+    ///   but not supported by `model`.
     pub fn new(
         model: &'a dyn ModelBackend,
         input: &str,
@@ -355,14 +396,26 @@ impl<'a> Pipeline<'a> {
         &self.annotator_options
     }
 
-    /// Processes `text` through the full pipeline and returns the serialized UTF-8 output.
+    /// Processes `text` through the configured pipeline and returns serialized UTF-8 output.
+    ///
+    /// # Errors
+    ///
+    /// Propagates [`UdpipeError::Format`], [`UdpipeError::Model`], [`UdpipeError::Tensor`],
+    /// [`UdpipeError::InvalidOption`], [`UdpipeError::Io`], or [`UdpipeError::Unicode`] if
+    /// reading, annotation, or serialization fails.
     pub fn process(&self, text: &str) -> UdpipeResult<String> {
         let mut buf = Vec::new();
         self.process_to_writer(text, &mut buf)?;
         String::from_utf8(buf).map_err(|err| UdpipeError::Unicode(err.to_string()))
     }
 
-    /// Processes `text` through the full pipeline and streams serialized output to `writer`.
+    /// Processes `text` through the configured pipeline and streams serialized output to `writer`.
+    ///
+    /// # Errors
+    ///
+    /// Propagates [`UdpipeError::Format`], [`UdpipeError::Model`], [`UdpipeError::Tensor`],
+    /// [`UdpipeError::InvalidOption`], or [`UdpipeError::Io`] if input parsing, model
+    /// annotation, or writing to `writer` fails.
     pub fn process_to_writer(&self, text: &str, writer: &mut dyn Write) -> UdpipeResult<()> {
         let mut reader = match &self.input {
             InputSpec::Tokenizer(opts) => self.model.new_tokenizer(opts)?,

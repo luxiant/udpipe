@@ -167,7 +167,12 @@ impl MetricScore {
     }
 }
 
-/// Full 13-metric evaluation report matching `udpipe2_eval.py`.
+// DD:DQ-90 — Document EvaluationReport 13-metric ordering and table formatters.
+/// Holds all 13 official Universal Dependencies CoNLL-18 / UDPipe 2 evaluation metrics.
+///
+/// Metrics follow the canonical order listed in [`METRIC_NAMES`] (`Tokens` through `BLEX`)
+/// and can be rendered as percentages via [`EvaluationReport::format_table`] or raw counts
+/// via [`EvaluationReport::format_counts_table`].
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct EvaluationReport {
@@ -283,12 +288,41 @@ impl EvaluationReport {
     }
 }
 
-/// Official Universal Dependencies CoNLL-18 / UDPipe 2 evaluator.
+// DD:DQ-90 — Document Evaluator contract, determinism, error variants, and runnable example.
+/// Computes the 13 official Universal Dependencies CoNLL-18 / UDPipe 2 evaluation metrics.
+///
+/// Aligns gold and system token/word spans by character offsets (ignoring whitespace) and
+/// validates tree structure before scoring segmentation, tagging, lemmatization, and
+/// dependency attachment.
+///
+/// # Determinism
+///
+/// Evaluation is pure and deterministic with no global state.
+///
+/// # Examples
+///
+/// ```rust
+/// use udpipe_resf_core::Evaluator;
+///
+/// # fn main() -> udpipe_resf_infra::UdpipeResult<()> {
+/// let conllu = "1\tHello\thello\tINTJ\t_\t_\t0\troot\t_\t_\n\n";
+/// let report = Evaluator::evaluate_conllu(conllu, conllu)?;
+/// assert!((report.las.f1 - 1.0).abs() < 1e-12);
+/// assert!((report.tokens.f1 - 1.0).abs() < 1e-12);
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Evaluator;
 
 impl Evaluator {
     /// Evaluates `system_conllu` against `gold_conllu` with default options (`single_root = true`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`udpipe_resf_infra::UdpipeError::Format`] if either CoNLL-U input is malformed,
+    /// contains cycles or missing/multiple roots (when `single_root` is enabled), or if the
+    /// concatenation of non-whitespace characters differs between gold and system inputs.
     pub fn evaluate_conllu(
         gold_conllu: &str,
         system_conllu: &str,
@@ -297,6 +331,11 @@ impl Evaluator {
     }
 
     /// Evaluates `system_conllu` against `gold_conllu` with explicit [`EvaluationOptions`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`udpipe_resf_infra::UdpipeError::Format`] on malformed CoNLL-U input, invalid
+    /// dependency trees, or mismatched underlying character sequences.
     pub fn evaluate_conllu_with_options(
         gold_conllu: &str,
         system_conllu: &str,
@@ -308,6 +347,11 @@ impl Evaluator {
     }
 
     /// Evaluates `system` sentences against `gold` sentences with default options (`single_root = true`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`udpipe_resf_infra::UdpipeError::Format`] if dependency trees fail validation
+    /// or if the non-whitespace character sequence differs between `gold` and `system`.
     pub fn evaluate_sentences(
         gold: &[Sentence],
         system: &[Sentence],
@@ -316,6 +360,11 @@ impl Evaluator {
     }
 
     /// Evaluates `system` sentences against `gold` sentences with explicit [`EvaluationOptions`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`udpipe_resf_infra::UdpipeError::Format`] if dependency trees fail validation
+    /// (respecting `options.single_root`) or if character sequences do not match.
     pub fn evaluate_sentences_with_options(
         gold: &[Sentence],
         system: &[Sentence],

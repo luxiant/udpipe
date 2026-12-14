@@ -19,10 +19,36 @@ pub fn new_generic_tokenizer(options: &str) -> UdpipeResult<Box<dyn InputFormat>
     GenericTokenizer::new().new_tokenizer(options)
 }
 
+// DD:DQ-90 — Document unified new_input_format contract, options, errors, and runnable example.
 /// Creates a streaming [`InputFormat`] from a UDPipe format specification string.
 ///
-/// Supports `"generic_tokenizer"` / `"generic_tokenizer=<opts>"` in addition to
+/// Supports `"generic_tokenizer"` and `"generic_tokenizer=<opts>"` in addition to
 /// Layer 2 formats (`"conllu"`, `"horizontal"`, `"vertical"`).
+///
+/// # Arguments
+///
+/// * `name` — Format identifier, optionally followed by `=<named_values>`
+///   (for `"generic_tokenizer"`, supported options are `normalized_spaces`,
+///   `presegmented`, and `ranges`).
+///
+/// # Errors
+///
+/// Returns [`udpipe_resf_infra::UdpipeError::InvalidOption`] if the format name or
+/// any option key is unrecognized or syntactically invalid.
+///
+/// # Examples
+///
+/// ```rust
+/// use udpipe_resf_tokenizer::new_input_format;
+///
+/// # fn main() -> udpipe_resf_infra::UdpipeResult<()> {
+/// let mut reader = new_input_format("generic_tokenizer=ranges")?;
+/// let sentences = reader.read_sentences("Hello, world.")?;
+/// assert_eq!(sentences.len(), 1);
+/// assert_eq!(sentences[0].real_words().len(), 4);
+/// # Ok(())
+/// # }
+/// ```
 pub fn new_input_format(name: &str) -> UdpipeResult<Box<dyn InputFormat>> {
     let (format_name, options) = match name.split_once('=') {
         Some((fmt, opts)) => (fmt, opts),

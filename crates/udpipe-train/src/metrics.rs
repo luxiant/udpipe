@@ -1,4 +1,4 @@
-//! Epoch reporting, early stopping, and lightweight training observers.
+//! Epoch reporting, early stopping, and training observer hooks.
 //!
 //! Combines Burn's patience-based early stopping structure with CubeCL's
 //! zero-overhead observer pattern for deterministic, thread-safe training loops.

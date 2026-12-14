@@ -11,7 +11,7 @@
 1. **표면 API 및 사용자 경험 연속성 (`DQ-6`)**: 구식 C++ 원시 시그니처나 SWIG 아웃 파라미터 대신 Python Wrapper(`ufal.udpipe`)의 추론·입출력 표면(`Model`, `Pipeline`, `Sentence`, `Word`, `MultiwordToken`, `EmptyNode`, `InputFormat`, `OutputFormat`)과 `udpipe2`의 데이터셋·평가 표면(`Dataset`, `Evaluator`, `Udpipe2Options`)을 1차 기준으로 삼습니다. 다만 Rust 관용구에 맞추어 아웃 파라미터는 `UdpipeResult<T>`(`Result<T, UdpipeError>`)로 치환하고, 메서드명은 `snake_case`로 정렬하며, 공유 추론 자원은 전역 가변 상태를 제거해 `Send + Sync`를 만족하도록 설계합니다.
 2. **레거시 분절 해소 및 단방향 파이프라인 정렬 (`DQ-5`)**: UDPipe 1과 UDPipe 2 사이에 얽혀 있던 언어·런타임 이원화와 프로세스 분기 우회를 제거하고, 내부 처리 경로를 `InputFormat -> Tokenizer -> Annotator(AnnotationTasks) -> OutputFormat`의 단방향 파이프라인으로 통합합니다. 태깅, 표제어 추출, 의존 구문 분석이 함께 요청될 때는 작업 마스크(`AnnotationTasks`)를 통해 UDPipe 2의 공유 BiRNN 인코더와 컨텍스트 임베딩을 문장 배치당 1회만 계산하고 활성화된 출력 헤드만 디코딩합니다.
 3. **안전성 및 결정론 불변식 (`F-1`)**: 모든 크레이트에 `#![deny(unsafe_code)]`를 기본 적용하며, 프로덕션 경로에서 `.unwrap()`, `.unwrap_or_default()`, `panic!()`, `todo!()`, `unimplemented!()`, 불변식 근거 없는 `.expect()`를 금지합니다. 또한 무작위 해시 시드에 의존하는 비결정적 순회를 배제하여 동일한 입력과 시드에 대해 항상 동일한 결과를 산출합니다.
-4. **시점 중립성 및 폐기·구식화 내성 (`F-2`, `DQ-3`, `DQ-14`, `DQ-87`)**: 워크스페이스 전역에서 `edition = "2024"`, `resolver = "3"`, `license = "MPL-2.0"`, `stable` 도구 체인을 유지합니다. 루트 `Cargo.toml`의 `[workspace.lints]`에서 `rust`(`unsafe_code`, `deprecated`, `future_incompatible`, `unused_must_use`) 및 `rustdoc`(`broken_intra_doc_links`)을 모두 `deny`로 고정하고 전 멤버가 `[lints] workspace = true`로 상속합니다. 외부 크레이트의 타입과 에러는 공개 API 시그니처에 직접 노출하지 않고 내부 래퍼와 `UdpipeError` 뒤로 격리하며, 확장이 열려 있는 공개 열거형과 설정 구조체에는 `#[non_exhaustive]`를 부여합니다. 또한 C FFI 래퍼(`*-sys`) 도입을 배제하고 표준 라이브러리와 순수 안전 Rust 구현을 우선합니다.
+4. **시점 중립성 및 폐기·구식화 내성 (`F-2`, `DQ-3`, `DQ-14`, `DQ-87`, `DQ-92`)**: 워크스페이스 전역에서 `version = "1.0.0"`, `edition = "2024"`, `resolver = "3"`, `license = "MPL-2.0"`, `rust-version = "1.95"`, `repository = "https://github.com/luxiant/udpipe"`, `homepage = "https://github.com/luxiant/udpipe"`, `stable` 도구 체인을 유지합니다. 루트 `Cargo.toml`의 `[workspace.lints]`에서 `rust`(`unsafe_code`, `deprecated`, `future_incompatible`, `unused_must_use`) 및 `rustdoc`(`broken_intra_doc_links`)을 모두 `deny`로 고정하고 전 멤버가 `[lints] workspace = true`로 상속합니다. 외부 크레이트의 타입과 에러는 공개 API 시그니처에 직접 노출하지 않고 내부 래퍼와 `UdpipeError` 뒤로 격리하며, 확장이 열려 있는 공개 열거형과 설정 구조체에는 `#[non_exhaustive]`를 부여합니다. 또한 C FFI 래퍼(`*-sys`) 도입을 배제하고 표준 라이브러리와 순수 안전 Rust 구현을 우선합니다.
 
 ---
 
@@ -46,13 +46,13 @@ flowchart TD
     server --> cli
 ```
 
-### 현재 구축된 워크스페이스 멤버 (9멤버 `udpipe-resf` 네임스페이스 기준선, `DQ-85`)
+### 현재 구축된 워크스페이스 멤버 (9멤버 `udpipe-resf` `1.0.0` 기준선, `DQ-85`, `DQ-90`~`DQ-93`)
 
-디렉토리 경로(`crates/udpipe-*`)는 Git 이력 연속성을 위해 그대로 유지하며, 공개 대상 8개 크레이트의 패키지명·라이브러리명·바이너리명을 `udpipe-resf` 네임스페이스로 통일했습니다(`DQ-85`).
+디렉토리 경로(`crates/udpipe-*`)는 Git 이력 연속성을 위해 그대로 유지하며, 공개 대상 8개 크레이트의 패키지명·라이브러리명·바이너리명을 `udpipe-resf` 네임스페이스(`version = "1.0.0"`, `rust-version = "1.95"`)로 통일하고 내부 의존성 전량에 `version = "1.0.0"`을 병기했습니다(`DQ-85`, `DQ-92`). 공개 대상 8개 크레이트는 고유한 `description`·`keywords`(≤5)·`crates.io` 공식 `categories`(≤5)·`readme = "README.md"` 메타데이터를 갖추고 있으며, 루트에는 MPL-2.0 전문 `LICENSE`·Keep a Changelog 1.1.0 `CHANGELOG.md`·9절 리뉴얼 `README.md`와 `exclude = ["/.cargo", "/.gitignore", "/docs"]`를, 하위 7개 배포 크레이트에는 4단 경량 `README.md`를, 선택적 `train` 피처를 지닌 `udpipe-resf`와 `udpipe-resf-cli`에는 안정 도구 체인 기준 `[package.metadata.docs.rs] features = ["train"]`을 배치했습니다(`DQ-90`, `DQ-91`, `DQ-92`).
 
 | 멤버 경로 (유지) | 패키지명 | 라이브러리 / 바이너리명 | 역할 및 경계 |
 |---|---|---|---|
-| `.` | `udpipe-resf` | `udpipe_resf` (라이브러리 전용) | 최상위 공개 라이브러리 파사드입니다. 기본 feature(`default = []`)는 `udpipe-resf-train`, `candle-core`, `udpipe-resf-server`, `udpipe-resf-cli`에 일절 의존하지 않으며 `udpipe-resf-infra` 기반 타입(`Udpipe2Manifest`, `JsonValue` 포함), `udpipe-resf-core`(`METRIC_NAMES` 포함), `udpipe-resf-tokenizer`, `udpipe-resf-neural` 공개 표면을 루트 및 `pub mod infra`, `core`, `tokenizer`, `neural`로 재노출합니다. 선택적 `train`, `train-cuda`, `train-metal` feature 활성 시 `#[cfg(feature = "train")] pub mod train`으로 `udpipe-resf-train` 표면을 노출하며, 크레이트 루트 doctest와 실행 예제(`examples/basic_pipeline.rs`, `examples/train_and_bundle.rs`), 루트 `README.md`를 제공합니다(`DQ-56`, `DQ-60`, `DQ-73`, `DQ-82`, `DQ-84`, `DQ-85`). |
+| `.` | `udpipe-resf` | `udpipe_resf` (라이브러리 전용) | 최상위 공개 라이브러리 파사드입니다. 기본 feature(`default = []`)는 `udpipe-resf-train`, `candle-core`, `udpipe-resf-server`, `udpipe-resf-cli`에 일절 의존하지 않으며 `udpipe-resf-infra` 기반 타입(`Udpipe2Manifest`, `JsonValue` 포함), `udpipe-resf-core`(`METRIC_NAMES` 포함), `udpipe-resf-tokenizer`, `udpipe-resf-neural` 공개 표면을 루트 및 `pub mod infra`, `core`, `tokenizer`, `neural`로 재노출합니다. 선택적 `train`, `train-cuda`, `train-metal` feature 활성 시 `#[cfg(feature = "train")] pub mod train`으로 `udpipe-resf-train` 표면을 노출하며, 5단 `docs.rs` 크레이트 루트 문서와 실행·`no_run`·`train` doctest, `[package.metadata.docs.rs] features = ["train"]`, `exclude = ["/.cargo", "/.gitignore", "/docs"]`, 실행 예제(`examples/basic_pipeline.rs`, `examples/train_and_bundle.rs`), 루트 `LICENSE`·`CHANGELOG.md`·9절 `README.md`를 제공합니다(`DQ-56`, `DQ-60`, `DQ-73`, `DQ-82`, `DQ-84`, `DQ-85`, `DQ-90`~`DQ-93`). |
 | `crates/udpipe-infra` | `udpipe-resf-infra` | `udpipe_resf_infra` | 1계층 기반 인프라 크레이트입니다. 상위 도메인(문장, 토크나이저, 신경망, 학습)에 전혀 의존하지 않으며 8개 모듈로 완결됩니다. |
 | `crates/udpipe-core` | `udpipe-resf-core` | `udpipe_resf_core` | 2계층 핵심 도메인·입출력·파이프라인·데이터셋·평가 크레이트입니다. `udpipe-resf-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않고 7개 모듈로 완결됩니다(`DQ-20`~`DQ-29`, `DQ-41`·`DQ-45` 릴리스 빌드 수정). |
 | `crates/udpipe-tokenizer` | `udpipe-resf-tokenizer` | `udpipe_resf_tokenizer` | 3계층 토큰화·문장 분리·다중어 분리·`.udpipe` 토크나이저 백엔드·디토크나이저 크레이트입니다. `udpipe-resf-core`와 `udpipe-resf-infra`만 참조하며 외부 크레이트 직접 의존 0건을 유지한 채 9개 공개 모듈과 내부 공유 `url_detector`로 완결됩니다(`DQ-30`~`DQ-39`). |
@@ -258,9 +258,9 @@ flowchart TD
 
 ## 12. 거버넌스, 검증 파이프라인 및 이연 현황
 
-### 결정 원장과 이원 feature 10단계 `cargo xtask ci` (`DQ-85`, `DQ-87`, `DQ-89`)
+### 결정 원장과 이원 feature 10단계 `cargo xtask ci` (`DQ-85`, `DQ-87`, `DQ-89`~`DQ-93`)
 
-- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`, 2건), 설계 결정(`decisions.json`, 89건: `DQ-1`~`DQ-89`), 조건부 이연(`deferred.json`, 5건), 기각 설계안(`rejected.json`, 7건), 도메인 용어(`glossary.json`, 10건)의 5종 JSON 레지스터(총 113건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
+- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`, 2건), 설계 결정(`decisions.json`, 93건: `DQ-1`~`DQ-93`), 조건부 이연(`deferred.json`, 5건), 기각 설계안(`rejected.json`, 7건), 도메인 용어(`glossary.json`, 10건)의 5종 JSON 레지스터(총 117건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
 - **이원 feature 10단계 자동 검증 (`cargo xtask ci`, `DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`, `DQ-79`, `DQ-83`, `DQ-85`, `DQ-87`, `DQ-89`)**:
   1. `cargo fmt --all -- --check`: 전역 코드 서식 일관성을 검사합니다.
   2. `cargo clippy --workspace --all-targets -- -D warnings`: 기본 추론 빌드 프로필에서 모든 타깃(예제 포함) 경고를 오류로 차단합니다.
@@ -273,6 +273,7 @@ flowchart TD
   9. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --features udpipe-resf/train,udpipe-resf-cli/train`: 학습 활성 빌드 프로필(`udpipe_resf::train`, `udpipe_resf_cli::{cmd_train,cmd_convert}` 포함)의 공개 문서 누락과 깨진 링크를 차단합니다.
   10. `cargo xtask check-ledger` 및 이중 `cargo tree` 격리 검증: 원장 5종의 스키마·식별자·번호 연속성, `deferred` 상태와 `close_reason` 상호 정합성, 모든 `.rs` 파일의 `// DD:<ID>` 표지 실존 여부, 프로덕션 소스 내 `unsafe`·금지 패턴 0건, `#[error("...")]` 내 `DD:` 표지 혼입 0건을 검증하고, ① `cargo tree -p udpipe-resf --edges normal`에서 `udpipe-resf-train`, `candle-core`, `udpipe-resf-server`, `udpipe-resf-cli` 각 0건, ② `cargo tree -p udpipe-resf-cli --edges normal`에서 `udpipe-resf-train`, `candle-core` 각 0건임을 기계적으로 검증합니다.
 - **실전 배포 모델 호환성 검증 (`DQ-86`, `DQ-88`)**: `crates/udpipe-neural/src/wembedding.rs`의 루프백 모의 HTTP 서버 테스트는 완전한 HTTP 헤더·`Content-Length` 프레임 수신과 정상 write-half `shutdown`으로 안정화(디버그·릴리스 각 20회 연속 통과)되었으며, LINDAT/CLARIAH-CZ 공식 UDPipe 2 배포 모델(Hičkok 체코어 모델 `czech-hickok-261120.model`, 53개 TF 변수·프로토콜 3 `mappings.pickle`·동봉 `cs_fictree.tokenizer`)에 대한 릴리스 통합 CLI `udpipe-resf` 3단계 스모크 테스트(공식 `.tokenizer` 직접 적재 → 오프라인 `convert` → 변환 번들 추론 및 `evaluate` 13종 100.00%)를 완료했습니다.
+- **공개 문서 고도화, `1.0.0` 패키징 및 역순 드라이런 (`DQ-90`~`DQ-93`)**: 공개 대상 8개 크레이트의 `//!`·`///` 문서 주석과 9개 공개 마크다운(`README.md`, `CHANGELOG.md`, 하위 7개 `README.md`)을 영문 기술 문체 및 4단 계약 구조로 정비해 내부 원장 표지·AI 클리셰·이모지·가변 수치·언어 태그 누락 각 0건을 검증했습니다. 전 8개 크레이트 `cargo package --list`에서 manifest 경고 0건과 루트 타르볼 내 `docs/`·`.cargo/`·`.gitignore` 0건(`LICENSE`·`README.md`·`CHANGELOG.md` 포함)을 확인했고, `cargo publish --workspace --dry-run`으로 의존성 역순(`udpipe-resf-infra` → `udpipe-resf-cli`, `xtask` 자동 제외) 패키징 및 임시 레지스트리 컴파일 검증을 통과했습니다. 실제 `crates.io` 업로드와 `v1.0.0` Git 태깅은 종결 이후 별도 승인 단계로 분리합니다.
 
 ### 조건부 이연 항목 현황
 

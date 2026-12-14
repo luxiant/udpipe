@@ -126,15 +126,38 @@ impl WEmbeddingBatch {
     }
 }
 
-/// Thread-safe provider boundary supplying contextual word embeddings per sentence batch.
+// DD:DQ-90 — Document WEmbeddingProvider contract, built-in 1.0.0 providers, thread safety, and errors.
+/// Supplies contextual word embeddings (`[seq_len, dim]` per sentence) to [`crate::Udpipe2Network`].
+///
+/// Built-in implementations in `1.0.0`:
+/// - [`NoneProvider`] — zero-dimensional embeddings for models without contextual embeddings.
+/// - [`PrecomputedProvider`] — offline in-memory or `.npz` precomputed embeddings.
+/// - [`HttpWEmbeddingProvider`] — HTTP/1.1 client for an external `wembedding_service`.
+///
+/// An in-process local Transformer provider is deferred to a subsequent `1.x` release.
+///
+/// # Thread Safety
+///
+/// Implementations must be `Send + Sync` so a loaded [`crate::Udpipe2Model`] can invoke
+/// [`Self::compute_embeddings`] safely across worker threads.
 pub trait WEmbeddingProvider: Send + Sync {
     /// Returns the statically known embedding dimensionality if fixed before querying.
     fn embedding_dim(&self) -> Option<usize>;
 
-    /// Computes or retrieves `[seq_len, dim]` contextual embeddings for each sentence.
+    /// Computes or retrieves `[seq_len, dim]` contextual embeddings for each sentence in `sentences`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UdpipeError::Tensor`] on shape/dimension mismatches or non-finite values,
+    /// [`UdpipeError::Io`] on HTTP or transport failures, or [`UdpipeError::Format`] on
+    /// malformed `.npz` or JSON responses.
     fn compute_embeddings(&self, sentences: &[Vec<String>]) -> UdpipeResult<WEmbeddingBatch>;
 
-    /// Convenience adapter accepting borrowed string slices.
+    /// Computes or retrieves contextual embeddings from borrowed string slices.
+    ///
+    /// # Errors
+    ///
+    /// Propagates any error returned by [`Self::compute_embeddings`].
     fn compute_embeddings_str(&self, sentences: &[&[&str]]) -> UdpipeResult<WEmbeddingBatch> {
         let owned: Vec<Vec<String>> = sentences
             .iter()

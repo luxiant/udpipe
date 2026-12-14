@@ -4,6 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+description = "CoNLL-U sentence model, multi-format I/O, pipeline traits, lemma rules, dataset encoding, and UD evaluator for udpipe-resf"
+keywords = ["nlp", "udpipe", "conllu", "lemmatization", "evaluator"]
+categories = ["text-processing", "parsing", "data-structures"]
 
 [dependencies]
 udpipe-resf-infra.workspace = true

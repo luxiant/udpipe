@@ -3,18 +3,20 @@ members = [".", "crates/udpipe-infra", "crates/udpipe-core", "crates/udpipe-toke
 resolver = "3"
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 license = "MPL-2.0"
-rust-version = "1.85"
+rust-version = "1.95"
+repository = "https://github.com/luxiant/udpipe"
+homepage = "https://github.com/luxiant/udpipe"
 
 [workspace.dependencies]
-udpipe-resf-infra = { path = "crates/udpipe-infra" }
-udpipe-resf-core = { path = "crates/udpipe-core" }
-udpipe-resf-tokenizer = { path = "crates/udpipe-tokenizer" }
-udpipe-resf-neural = { path = "crates/udpipe-neural" }
-udpipe-resf-train = { path = "crates/udpipe-train" }
-udpipe-resf-server = { path = "crates/udpipe-server" }
+udpipe-resf-infra = { path = "crates/udpipe-infra", version = "1.0.0" }
+udpipe-resf-core = { path = "crates/udpipe-core", version = "1.0.0" }
+udpipe-resf-tokenizer = { path = "crates/udpipe-tokenizer", version = "1.0.0" }
+udpipe-resf-neural = { path = "crates/udpipe-neural", version = "1.0.0" }
+udpipe-resf-train = { path = "crates/udpipe-train", version = "1.0.0" }
+udpipe-resf-server = { path = "crates/udpipe-server", version = "1.0.0" }
 candle-core = { version = "0.11", default-features = false }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
@@ -40,6 +42,16 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+description = "Pure safe Rust implementation of UDPipe 1 and UDPipe 2 for tokenization, tagging, lemmatization, and dependency parsing"
+keywords = ["nlp", "udpipe", "conllu", "dependency-parsing", "tokenizer"]
+categories = ["text-processing", "science", "algorithms"]
+exclude = ["/.cargo", "/.gitignore", "/docs"]
+
+[package.metadata.docs.rs]
+features = ["train"]
 
 [dependencies]
 udpipe-resf-infra.workspace = true

@@ -4,6 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+description = "Foundational error, Unicode, JSON manifest, binary codec, raw LZMA1, and .udpipe container primitives for udpipe-resf"
+keywords = ["nlp", "udpipe", "lzma", "unicode", "binary"]
+categories = ["text-processing", "encoding", "compression"]
 
 [dependencies]
 thiserror.workspace = true

@@ -1,8 +1,36 @@
-//! UDPipe pure-Rust training infrastructure and model trainers.
+//! Pure safe Rust Layer 5 training infrastructure, model trainers, and offline model
+//! converters for `udpipe-resf`.
 //!
 //! Isolates `candle-core` automatic differentiation behind internal wrappers and
 //! [`udpipe_resf_infra::UdpipeError`], keeping the default `udpipe-resf` inference crate
-//! free of heavy ML dependencies unless the optional `train` feature is enabled.
+//! free of training dependencies unless the optional `train` feature is enabled. Most
+//! callers should depend on `udpipe-resf` with `features = ["train"]`, which re-exports
+//! this crate under `udpipe_resf::train`.
+//!
+//! # Feature Flags
+//!
+//! | Feature | Default | Effect | Dependency Impact |
+//! | --- | --- | --- | --- |
+//! | `default` | Yes | CPU training and offline conversion | `candle-core` (CPU) |
+//! | `cuda` | No | Enables CUDA GPU execution via [`TrainDevice`] | Enables `candle-core/cuda` |
+//! | `metal` | No | Enables Apple Metal execution via [`TrainDevice`] | Enables `candle-core/metal` |
+//!
+//! # Modules
+//!
+//! | Module | Responsibility |
+//! | --- | --- |
+//! | [`bundle_pack`] | End-to-end [`BundlePackager`] and [`train_and_package_bundle`] orchestration |
+//! | [`consistent_feats`] | Dual-path `consistent_feats` table generation (UD `valrules/feats.json` or corpus) |
+//! | [`convert`] | Pure-Rust offline converters for TF BundleV2 checkpoints, `.npz`, gzipped tables, and static `mappings.pickle` |
+//! | [`device`] | Explicit CPU/CUDA/Metal [`TrainDevice`] selection |
+//! | [`metrics`] | Epoch reporting, early stopping, and [`TrainObserver`] hooks |
+//! | [`multiword`] | Deterministic [`MultiwordSplitterTrainer`] |
+//! | [`optim`] | Adam/LazyAdam optimizer configuration and gradient clipping |
+//! | [`rng`] | Deterministic seeded PRNG ([`TrainRng`]) |
+//! | [`schedule`] | Learning-rate decay schedules ([`LrSchedule`]) |
+//! | [`tokenizer_gru`] | Bidirectional GRU neural tokenizer trainer ([`GruTokenizerTrainer`]) |
+//! | [`udpipe2_trainer`] | Multi-task UDPipe 2 neural trainer ([`Udpipe2Trainer`]) |
+//! | [`udpipe_pack`] | `.udpipe` v3 Section 1 tokenizer binary packager |
 
 // DD:DQ-56 — Isolate candle-core behind udpipe-train and optional udpipe train/GPU features.
 // DD:DQ-57 — Re-export common deterministic training infrastructure modules and types.
@@ -16,6 +44,7 @@
 // DD:DQ-68 — Expose pure safe Rust offline conversion module (convert) and public conversion APIs.
 // DD:DQ-69 — Expose BundlePackager, FullTrainConfig, FullTrainOutput, and train_and_package_bundle.
 // DD:DQ-71 — Complete udpipe::train facade with bundle_pack and convert without adding external crates.
+// DD:DQ-90 — Document Layer 5 feature flags, module navigation, and facade relationship for docs.rs.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 

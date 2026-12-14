@@ -3,7 +3,7 @@
 //!
 //! Reproduces `crates/udpipe-neural/src/network.rs` (`udpipe2.py`) equations 1:1
 //! using low-level `candle-core` operations while keeping every `candle_core`
-//! type strictly crate-internal (`F-2`).
+//! type strictly crate-internal.
 
 // DD:DQ-62 — Implement candle-core UDPipe 2 multi-task training graph with Udpipe2Weights round-trip and < 1e-5 eval parity.
 // DD:DQ-63 — Implement SUM_BY_NONZERO_WEIGHTS multi-task loss, label smoothing, two-layer dropout, and TF 1.x deterministic init.

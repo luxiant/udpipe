@@ -4,9 +4,15 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+description = "Cross-platform multithreaded HTTP/1.1 REST server and client for udpipe-resf"
+keywords = ["nlp", "udpipe", "http", "rest-server", "rest-client"]
+categories = ["text-processing", "web-programming::http-server", "web-programming::http-client"]
 
 [dependencies]
-udpipe-resf = { path = "../.." }
+udpipe-resf = { path = "../..", version = "1.0.0" }
 serde.workspace = true
 serde_json.workspace = true
 

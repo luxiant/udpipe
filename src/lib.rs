@@ -1,19 +1,41 @@
-//! Pure safe Rust UDPipe library facade.
+//! Pure safe Rust implementation of UDPipe 1 and UDPipe 2 for tokenization,
+//! tagging, lemmatization, dependency parsing, evaluation, and optional neural training.
 //!
-//! `udpipe-resf` unifies UDPipe 1 tokenization/detokenization/I/O formats and UDPipe 2
-//! multi-task neural tagging, lemmatization, dependency parsing, dataset encoding,
-//! and Universal Dependencies evaluation into a single thread-safe (`Send + Sync`)
-//! unidirectional pipeline without C++ FFI, Python `pickle`, or heavy ML runtime
-//! dependencies in the default inference profile.
+//! `udpipe-resf` is the top-level library facade combining six unidirectional workspace
+//! layers into a single public API. Default builds contain pure-Rust inference only and
+//! exclude all training and neural-framework dependencies.
 //!
-//! # Quick Start (Inference & Evaluation)
+//! # Design Guarantees
+//!
+//! - **Safe Rust only:** All production crates enforce `#![deny(unsafe_code)]` with no
+//!   C++ FFI and no runtime Python `pickle` execution.
+//! - **Deterministic execution:** Ordered collections, deterministic FNV-1a hashing, and
+//!   explicit PRNG seeds produce reproducible outputs across runs and threads.
+//! - **Thread-safe inference:** Loaded models ([`Model`], [`Udpipe2Model`],
+//!   [`TokenizerModel`]) and [`Pipeline`] are `Send + Sync` for lock-free concurrent use.
+//! - **Bounded untrusted inputs:** Binary `.udpipe` archives, `UDPipe Native Bundle` v1
+//!   files, raw LZMA1 streams, and external embedding responses are validated against
+//!   explicit size and count limits ([`ModelLimits`], [`BundleLimits`], [`LzmaLimits`]).
+//!
+//! # Feature Flags & Dependency Impact
+//!
+//! | Feature | Default | Enabled Capabilities | Dependency Impact |
+//! | --- | --- | --- | --- |
+//! | `default` | Yes | Inference, tokenization, I/O formats, detokenization, dataset encoding, 13-metric evaluation | Pure-Rust core crates only (`udpipe-resf-train` and `candle-core` excluded) |
+//! | `train` | No | Exposes `udpipe_resf::train` for GRU tokenizer training, multiword splitter training, UDPipe 2 training, native bundle packaging, and offline TF v2 / `.npz` conversion | Adds `udpipe-resf-train` and `candle-core` (CPU) |
+//! | `train-cuda` | No | Enables CUDA GPU acceleration in `udpipe_resf::train` | Enables `train` and `udpipe-resf-train/cuda` |
+//! | `train-metal` | No | Enables Apple Metal acceleration in `udpipe_resf::train` | Enables `train` and `udpipe-resf-train/metal` |
+//!
+//! # Quick Start
+//!
+//! ## Offline Tokenization, Pipeline Formatting, and Evaluation
 //!
 //! ```rust
 //! use udpipe_resf::{
-//!     Evaluator, NoopModelBackend, Pipeline, new_input_format, new_output_format,
+//!     Evaluator, NoopModelBackend, Pipeline, UdpipeError, new_input_format, new_output_format,
 //! };
 //!
-//! // Tokenize raw text with the built-in generic rule tokenizer and serialize to CoNLL-U.
+//! # fn main() -> udpipe_resf::UdpipeResult<()> {
 //! let mut reader = new_input_format("generic_tokenizer")?;
 //! let sentences = reader.read_sentences("Hello world.")?;
 //! let mut writer = new_output_format("conllu")?;
@@ -23,9 +45,8 @@
 //! }
 //! writer.finish_document(&mut conllu)?;
 //! let conllu_text = String::from_utf8(conllu)
-//!     .map_err(|err| udpipe_resf::UdpipeError::Unicode(err.to_string()))?;
+//!     .map_err(|err| UdpipeError::Unicode(err.to_string()))?;
 //!
-//! // Run a Pipeline format conversion (CoNLL-U -> horizontal) and evaluate against gold.
 //! let backend = NoopModelBackend;
 //! let pipeline = Pipeline::new(&backend, "conllu", Pipeline::NONE, Pipeline::NONE, "horizontal")?;
 //! let horizontal = pipeline.process(&conllu_text)?;
@@ -33,15 +54,106 @@
 //!
 //! let report = Evaluator::evaluate_conllu(&conllu_text, &conllu_text)?;
 //! assert!((report.tokens.f1 - 1.0).abs() < 1e-12);
-//! # Ok::<(), udpipe_resf::UdpipeError>(())
+//! # Ok(())
+//! # }
 //! ```
 //!
-//! # Optional Training & Offline Conversion (`feature = "train"`)
+//! ## Loading a Model File and Running a Full Pipeline
 //!
-//! Enable `features = ["train"]` (or `"train-cuda"` / `"train-metal"`) to access
-//! `udpipe_resf::train` for GRU tokenizer training, multiword splitter training,
-//! UDPipe 2 multi-task neural training, native bundle packaging, and offline
-//! TensorFlow v2 / `.npz` conversion.
+//! ```rust,no_run
+//! use udpipe_resf::{Model, Pipeline};
+//!
+//! # fn main() -> udpipe_resf::UdpipeResult<()> {
+//! // Auto-detects UDPipe Native Bundle v1 (.udpipe2) or legacy .udpipe tokenizer files.
+//! let model = Model::load("model.udpipe2")?;
+//! let pipeline = Pipeline::new(
+//!     &model,
+//!     "tokenizer",
+//!     Pipeline::DEFAULT,
+//!     Pipeline::DEFAULT,
+//!     "conllu",
+//! )?;
+//! let conllu = pipeline.process("Karel Čapek lived in Prague.")?;
+//! assert!(!conllu.is_empty());
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! When built with `--features train`, see the `train` module for runnable training and
+//! offline conversion examples.
+//!
+//! # Module & Re-export Navigation
+//!
+//! Common entry points are re-exported at the crate root: [`Model`], [`Udpipe2Model`],
+//! [`ModelLimits`], [`Pipeline`], [`Sentence`], [`Word`], [`MultiwordToken`],
+//! [`EmptyNode`], [`InputFormat`], [`OutputFormat`], [`new_input_format`],
+//! [`new_output_format`], [`Evaluator`], [`EvaluationReport`], [`METRIC_NAMES`],
+//! [`UdpipeError`], [`UdpipeResult`], [`WEmbeddingProvider`], [`Udpipe2Manifest`], and
+//! [`JsonValue`].
+//!
+//! | Module | Layer / Responsibility |
+//! | --- | --- |
+//! | [`infra`] | Layer 1: unified errors, Unicode utilities, option parsing, FNV-1a hashing, JSON manifests, binary codec, raw LZMA1, `.udpipe` container reader |
+//! | [`core`] | Layer 2: lossless CoNLL-U sentence types, streaming I/O formats, pipeline contracts, lemma rules, dataset encoding, 13-metric UD evaluator |
+//! | [`tokenizer`] | Layer 3: rule and GRU neural tokenizers, multiword splitter, `.udpipe` Section 1 [`TokenizerModel`], suffix-array [`Detokenizer`] |
+//! | [`neural`] | Layer 4: pure-Rust `f32` tensor/RNN/Biaffine kernels, Chu-Liu-Edmonds MST decoder, contextual embedding providers, optional Czech PDT-C morpho disambiguation, `UDPipe Native Bundle` v1, [`Model`] |
+//! | `train` *(feature `train`)* | Layer 5: `candle-core`-isolated tokenizer and UDPipe 2 trainers, bundle packaging, and offline TensorFlow v2 / `.npz` conversion |
+//!
+//! Individual streaming format factories (`new_conllu_input_format`,
+//! `new_horizontal_input_format`, `new_vertical_input_format`,
+//! `new_presegmented_tokenizer`, `new_conllu_output_format`, `new_epe_output_format`,
+//! `new_matxin_output_format`, `new_horizontal_output_format`,
+//! `new_plaintext_output_format`, `new_vertical_output_format`) live under [`core`].
+//! Low-level tokenizer traits and wrappers (`RawTokenizer`, `TokenSpan`,
+//! `TokenizerInputFormat`) live under [`tokenizer`].
+//!
+//! # Migration from Python UDPipe (`ufal.udpipe` / `udpipe2`) & Context Embeddings Scope
+//!
+//! - **Error propagation:** Out-parameter `ProcessingError` objects become typed
+//!   [`UdpipeResult<T>`] values propagated with `?`.
+//! - **Naming and thread safety:** Methods follow Rust `snake_case` conventions. Loaded
+//!   [`Model`] handles are immutable and `Send + Sync`, allowing `Arc<Model>` sharing
+//!   across worker threads without a GIL.
+//! - **Unified model loading:** [`Model::load`] inspects magic bytes to distinguish
+//!   `UDPipe Native Bundle` v1 (`b"UDPIPE2\0"`) from legacy `.udpipe` tokenizer archives
+//!   (`b"\x12morphodita_parsito"`).
+//! - **Single-batch annotation:** [`Pipeline::new`] runs requested tagging and parsing
+//!   in one shared neural encoder pass per batch through [`AnnotationTasks`].
+//! - **Input format boundary:** Top-level [`new_input_format`] supports
+//!   `"generic_tokenizer"` in addition to `"conllu"`, `"horizontal"`, and `"vertical"`,
+//!   whereas [`core::new_input_format`] covers only Layer 2 text formats.
+//!
+//! Python (`ufal.udpipe`):
+//!
+//! ```python
+//! from ufal.udpipe import Model, Pipeline, ProcessingError
+//! model = Model.load("model.udpipe")
+//! pipeline = Pipeline(model, "tokenize", Pipeline.DEFAULT, Pipeline.DEFAULT, "conllu")
+//! error = ProcessingError()
+//! conllu = pipeline.process("Hello world.", error)
+//! ```
+//!
+//! Rust (`udpipe-resf`):
+//!
+//! ```rust,no_run
+//! use udpipe_resf::{Model, Pipeline};
+//!
+//! # fn main() -> udpipe_resf::UdpipeResult<()> {
+//! let model = Model::load("model.udpipe2")?;
+//! let pipeline = Pipeline::new(&model, "tokenizer", Pipeline::DEFAULT, Pipeline::DEFAULT, "conllu")?;
+//! let conllu = pipeline.process("Hello world.")?;
+//! # let _ = conllu;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! ## Contextual Word Embeddings Scope (`1.0.0`)
+//!
+//! `1.0.0` provides three [`WEmbeddingProvider`] implementations: [`NoneProvider`] for
+//! models without contextual embeddings, [`HttpWEmbeddingProvider`] for querying an
+//! external `wembedding_service`, and [`PrecomputedProvider`] for offline `.npz`
+//! embeddings. An in-process local Transformer provider is deferred to a subsequent
+//! `1.x` release.
 
 // DD:DQ-1 — Expose root udpipe facade crate with deny(unsafe_code).
 // DD:DQ-3 — Enforce edition 2024 and time-neutral workspace conventions.
@@ -61,6 +173,7 @@
 // DD:DQ-82 — Finalize top-level facade re-exports (Udpipe2Manifest, JsonValue, METRIC_NAMES) and runnable doctests.
 // DD:DQ-84 — Promote Udpipe2Manifest, JsonValue, and METRIC_NAMES to crate root while keeping lower-level factories in submodules.
 // DD:DQ-85 — Rename top-level public facade crate and workspace dependencies to the udpipe-resf namespace.
+// DD:DQ-90 — Organize crate root into five docs.rs sections with runnable/no_run doctests and migration guidance.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 

@@ -1,12 +1,23 @@
-//! Pure safe Rust cross-platform multithreaded HTTP/1.1 REST server and client for UDPipe.
+//! Cross-platform Layer 6 multithreaded HTTP/1.1 REST server and client for `udpipe-resf`.
 //!
 //! Built directly on `std::net` and the default inference-only `udpipe-resf` crate
-//! without introducing any new external dependencies.
+//! without an external async HTTP runtime. This crate also provides the standalone
+//! `udpipe-resf-server` binary.
+//!
+//! # Modules
+//!
+//! | Module | Responsibility |
+//! | --- | --- |
+//! | [`client`] | Pure safe Rust HTTP/1.1 REST client ([`UdpipeClient`], [`RequestEncoding`]) |
+//! | [`http`] | Bounded HTTP/1.1 request parser and response serializer |
+//! | [`registry`] | Immutable `BTreeMap`-backed [`ModelRegistry`] with alias and prefix resolution |
+//! | [`server`] | Bounded worker-pool [`UdpipeServer`] serving `/models` and `/process` with graceful [`ServerHandle`] shutdown |
 
 // DD:DQ-73 — Incorporate crates/udpipe-server with unidirectional udpipe dependency and zero new external crates.
 // DD:DQ-74 — Export deterministic ModelRegistry, UdpipeServer, ServerConfig, ServerLimits, and ServerHandle.
 // DD:DQ-75 — Export pure safe Rust HTTP/1.1 transport types and limits.
 // DD:DQ-76 — Export pure safe Rust UdpipeClient, RequestEncoding, and REST request/response types.
+// DD:DQ-90 — Document Layer 6 REST module navigation and facade relationship for docs.rs.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 

@@ -1,8 +1,8 @@
 //! Official `UDPipe Native Bundle` v1 packager ([`BundlePackager`]) and unified
 //! end-to-end training-and-packaging pipeline ([`train_and_package_bundle`]).
 //!
-//! Combines `training-1` tokenizer/multiword training and `.udpipe` v3 Section 1
-//! packaging with `training-2` UDPipe 2 multi-task training and `consistent_feats`
+//! Combines GRU tokenizer and multiword splitter training (`.udpipe` v3 Section 1
+//! packaging) with UDPipe 2 multi-task training and `consistent_feats`
 //! generation into a single declarative, verified bundle production path.
 
 // DD:DQ-14 — Mark TokenizerTrainPlan, FullTrainConfig, FullTrainOutput, and BundlePackager #[non_exhaustive].

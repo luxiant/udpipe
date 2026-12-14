@@ -1,6 +1,6 @@
 //! UDPipe 2 multi-task neural `f32` inference network (`Udpipe2Network`).
 //!
-//! Combines the `neural-1` primitives (`tensor`, `ops`, `rnn`, `mst`,
+//! Combines the pure-Rust `f32` primitives (`tensor`, `ops`, `rnn`, `mst`,
 //! `wembedding`) with `morpho` post-processing disambiguation and `udpipe-resf-core`
 //! sentence/dataset/lemma contracts to execute `udpipe2.py`'s canonical
 //! shared-encoder multi-task inference graph in pure safe Rust.

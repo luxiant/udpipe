@@ -4,6 +4,15 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+description = "Unified pure safe Rust command-line interface (udpipe-resf) for tokenization, tagging, parsing, evaluation, serving, and training"
+keywords = ["nlp", "udpipe", "cli", "conllu", "tokenizer"]
+categories = ["command-line-utilities", "text-processing"]
+
+[package.metadata.docs.rs]
+features = ["train"]
 
 [lib]
 name = "udpipe_resf_cli"
@@ -21,7 +30,7 @@ train-cuda = ["train", "udpipe-resf/train-cuda"]
 train-metal = ["train", "udpipe-resf/train-metal"]
 
 [dependencies]
-udpipe-resf = { path = "../.." }
+udpipe-resf = { path = "../..", version = "1.0.0" }
 udpipe-resf-server.workspace = true
 
 [lints]

@@ -1,10 +1,23 @@
-//! Pure safe Rust `f32` neural inference primitives for UDPipe 2.
+//! Pure safe Rust Layer 4 `f32` neural inference engine for `udpipe-resf`.
 //!
-//! This crate forms layer 4 of the unidirectional workspace hierarchy
-//! (`udpipe-resf-infra -> udpipe-resf-core -> udpipe-resf-tokenizer -> udpipe-resf-neural`) and
-//! provides tensor operations, TensorFlow `compat.v1`-compatible RNN kernels,
-//! Chu-Liu-Edmonds MST decoding, and contextual word embedding provider
-//! boundaries without external ML frameworks.
+//! Forms Layer 4 of the unidirectional workspace hierarchy
+//! (`udpipe-resf-infra -> udpipe-resf-core -> udpipe-resf-tokenizer -> udpipe-resf-neural`)
+//! without external machine-learning runtimes. Most callers should use the top-level
+//! `udpipe-resf` facade crate, which re-exports these modules under `udpipe_resf::neural`.
+//!
+//! # Modules
+//!
+//! | Module | Responsibility |
+//! | --- | --- |
+//! | [`bundle`] | Dependency-free `UDPipe Native Bundle` v1 archive reader and writer ([`Udpipe2Bundle`]) |
+//! | [`model`] | Unified [`Udpipe2Model`] backend and magic-byte auto-detecting [`Model`] |
+//! | [`morpho`] | Optional Czech PDT-C MorphoDiTa post-processing disambiguation ([`MorphoDictionary`]) |
+//! | [`mst`] | Chu-Liu-Edmonds maximum spanning arborescence decoder ([`chu_liu_edmonds`]) |
+//! | [`network`] | UDPipe 2 multi-task `f32` inference network ([`Udpipe2Network`]) and weights |
+//! | [`ops`] | Linear algebra, activation, softmax, embedding lookup, and Biaffine kernels |
+//! | [`rnn`] | TensorFlow `compat.v1`-compatible `LSTM` and `GRU` kernels |
+//! | [`tensor`] | Row-major `f32` [`Tensor`] container and [`TensorView`] |
+//! | [`wembedding`] | Contextual word embedding [`WEmbeddingProvider`] trait and 3 built-in providers |
 
 // DD:DQ-40 — Standardize inference core on pure safe Rust f32 without external ML frameworks.
 // DD:DQ-41 — Admit crates/udpipe-neural into the unidirectional workspace with deny(unsafe_code).
@@ -18,6 +31,7 @@
 // DD:DQ-51 — Expose unified Udpipe2Model implementing Tokenizer, Annotator, and ModelBackend.
 // DD:DQ-52 — Expose magic-byte auto-detecting Model entry point and ModelLimits.
 // DD:DQ-54 — Re-export neural-3 public model types with zero new external dependencies.
+// DD:DQ-90 — Document Layer 4 module navigation and facade relationship for docs.rs.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 

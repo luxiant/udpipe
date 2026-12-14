@@ -7,7 +7,27 @@
 use std::fmt;
 
 // DD:DQ-14 — Mark UdpipeError as #[non_exhaustive] for forward API compatibility.
-/// Unified error type shared across all UDPipe workspace crates.
+// DD:DQ-90 — Document UdpipeError contract, non-exhaustive guarantee, and public wording without internal terms.
+/// Unified error enum shared across all `udpipe-resf` workspace crates.
+///
+/// Every recoverable failure in I/O, binary decoding, Unicode validation, format
+/// parsing, model loading, neural inference, training, and REST transport is mapped
+/// to a variant of this enum without exposing third-party error types in public APIs.
+///
+/// # Differences from Upstream
+///
+/// Replaces the mutable `ProcessingError` out-parameter used in C++ and Python
+/// `ufal.udpipe` bindings with typed Rust [`Result`] values.
+///
+/// # Examples
+///
+/// ```rust
+/// use udpipe_resf_infra::{BinaryDecoder, UdpipeError};
+///
+/// let mut decoder = BinaryDecoder::new(&[]);
+/// let err = decoder.next_u32().unwrap_err();
+/// assert!(matches!(err, UdpipeError::BinaryCodec(_)));
+/// ```
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum UdpipeError {
@@ -55,10 +75,10 @@ pub enum UdpipeError {
     #[error("tensor error: {0}")]
     Tensor(String),
 
-    /// Explicitly deferred feature not yet implemented in the current phase.
+    /// Capability deferred beyond the current release.
     #[error("unimplemented feature (deferred item {deferred_id})")]
     Unimplemented {
-        /// Deferred ledger identifier tracking when this feature will be realized.
+        /// Stable identifier of the deferred capability.
         deferred_id: &'static str,
     },
 
@@ -79,7 +99,7 @@ impl UdpipeError {
         }
     }
 
-    /// Constructs an [`UdpipeError::Unimplemented`] referencing a deferred ledger item.
+    /// Constructs an [`UdpipeError::Unimplemented`] identifying a deferred capability.
     pub const fn unimplemented(deferred_id: &'static str) -> Self {
         Self::Unimplemented { deferred_id }
     }

@@ -796,10 +796,10 @@ fn is_production_source_path(rel_path: &str) -> bool {
     if rel_path.starts_with("src/") {
         return true;
     }
-    if let Some(rest) = rel_path.strip_prefix("crates/") {
-        if let Some((_, after_crate)) = rest.split_once('/') {
-            return after_crate.starts_with("src/");
-        }
+    if let Some(rest) = rel_path.strip_prefix("crates/")
+        && let Some((_, after_crate)) = rest.split_once('/')
+    {
+        return after_crate.starts_with("src/");
     }
     false
 }
@@ -907,12 +907,12 @@ fn lex_rust_lines(source: &str) -> Vec<LexedLine> {
             }
 
             // Character or byte literal (avoid confusing lifetimes like `'a`)
-            if bytes[i] == b'\'' {
-                if let Some(char_lit_len) = detect_char_literal(bytes, i) {
-                    code_and_strings.push_str(&raw_line[i..i + char_lit_len]);
-                    i += char_lit_len;
-                    continue;
-                }
+            if bytes[i] == b'\''
+                && let Some(char_lit_len) = detect_char_literal(bytes, i)
+            {
+                code_and_strings.push_str(&raw_line[i..i + char_lit_len]);
+                i += char_lit_len;
+                continue;
             }
 
             let ch = raw_line[i..].chars().next().unwrap_or('\0');

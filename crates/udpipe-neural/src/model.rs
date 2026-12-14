@@ -111,12 +111,38 @@ impl ModelLimits {
     }
 }
 
-/// Thread-safe (`Send + Sync`) unified UDPipe 2 model backend.
+// DD:DQ-90 — Document Udpipe2Model thread safety, determinism, and 4-part contract on key entry methods.
+/// Combines a UDPipe 2 neural network, optional tokenizer, embedding provider, and morpho dictionary.
 ///
-/// Combines a validated [`Udpipe2Network`], an optional `.udpipe` [`TokenizerModel`]
+/// Wraps a validated [`Udpipe2Network`], an optional `.udpipe` [`TokenizerModel`]
 /// (decoded automatically from embedded bundle bytes or attached separately), a
 /// [`WEmbeddingProvider`] (defaulting to [`NoneProvider`]), an optional Czech PDT-C
 /// [`MorphoDictionary`], and [`PredictOptions`].
+///
+/// # Thread Safety
+///
+/// `Udpipe2Model` is `Send + Sync` and cheaply cloneable through shared immutable internals,
+/// allowing concurrent inference across threads without locking.
+///
+/// # Determinism
+///
+/// Given a deterministic [`WEmbeddingProvider`], repeated calls with identical sentences
+/// produce identical tags, lemmas, heads, and dependency relations.
+///
+/// # Examples
+///
+/// ```rust,no_run
+/// use udpipe_resf_core::AnnotationTasks;
+/// use udpipe_resf_neural::Udpipe2Model;
+///
+/// # fn main() -> udpipe_resf_infra::UdpipeResult<()> {
+/// let model = Udpipe2Model::load("model.udpipe2")?;
+/// let mut reader = model.new_tokenizer("")?;
+/// let mut sentences = reader.read_sentences("Hello world.")?;
+/// model.annotate(&mut sentences, AnnotationTasks::ALL)?;
+/// # Ok(())
+/// # }
+/// ```
 #[non_exhaustive]
 #[derive(Clone)]
 pub struct Udpipe2Model {
@@ -141,8 +167,13 @@ impl fmt::Debug for Udpipe2Model {
 }
 
 impl Udpipe2Model {
-    /// Loads a [`Udpipe2Model`] from a `UDPipe Native Bundle` v1 file on disk using
-    /// default [`BundleLimits`].
+    /// Loads a [`Udpipe2Model`] from a `UDPipe Native Bundle` v1 file using default [`BundleLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UdpipeError::Io`] if `path` cannot be read, [`UdpipeError::BinaryCodec`] if
+    /// the archive magic, checksum, or embedded `.udpipe` tokenizer bytes are invalid, or
+    /// [`UdpipeError::Model`] / [`UdpipeError::Tensor`] if manifest or tensor shapes fail validation.
     pub fn load(path: impl AsRef<Path>) -> UdpipeResult<Self> {
         let bundle = Udpipe2Bundle::load(path)?;
         Self::from_bundle(bundle)
@@ -347,8 +378,15 @@ impl Udpipe2Model {
     /// [`AnnotatorOptions`].
     ///
     /// Runs the shared BiRNN encoder and [`WEmbeddingProvider`] once for the entire
-    /// sentence batch (`DQ-5`) and rejects any non-empty `tagger` or `parser` options
-    /// with [`UdpipeError::InvalidOption`].
+    /// sentence batch and decodes only the requested output heads.
+    ///
+    /// # Errors
+    ///
+    /// * Returns [`UdpipeError::InvalidOption`] if any non-empty `tagger` or `parser` option
+    ///   is provided.
+    /// * Returns [`UdpipeError::Model`] if the model lacks heads required by `tasks`.
+    /// * Propagates [`UdpipeError::Tensor`] or [`UdpipeError::Io`] from neural inference or
+    ///   contextual embedding retrieval.
     pub fn annotate_batch(
         &self,
         sentences: &mut [Sentence],
@@ -424,12 +462,44 @@ enum ModelInner {
     TokenizerOnly(TokenizerModel),
 }
 
-/// Thread-safe (`Send + Sync`) top-level UDPipe model entry point.
+// DD:DQ-90 — Document unified Model entry point, magic-byte auto-detection, thread safety, and example.
+/// Loads and executes either a `UDPipe Native Bundle` v1 model or a legacy `.udpipe` tokenizer.
 ///
-/// Automatically detects `UDPipe Native Bundle` v1 (`b"UDPIPE2\0"`) and legacy
-/// `.udpipe` tokenizer containers (`b"\x12morphodita_parsito"`) from magic bytes
-/// and implements [`udpipe_resf_core::Tokenizer`], [`udpipe_resf_core::Annotator`], and
-/// [`udpipe_resf_core::ModelBackend`] for seamless [`udpipe_resf_core::Pipeline`] execution.
+/// Corresponds to `ufal.udpipe.Model`. Automatically inspects header magic bytes
+/// (`b"UDPIPE2\0"` versus `b"\x12morphodita_parsito"`) and implements
+/// [`udpipe_resf_core::Tokenizer`], [`udpipe_resf_core::Annotator`], and
+/// [`udpipe_resf_core::ModelBackend`] for direct [`udpipe_resf_core::Pipeline`] execution.
+///
+/// # Thread Safety
+///
+/// `Model` is `Send + Sync` and immutable once loaded, so a single instance can be shared
+/// across worker threads via `Arc<Model>`.
+///
+/// # Determinism
+///
+/// All tokenization, tagging, lemmatization, and Chu-Liu-Edmonds MST decoding paths are
+/// deterministic for fixed inputs and deterministic embedding providers.
+///
+/// # Differences from Upstream
+///
+/// Legacy UDPipe 1 `.udpipe` files support Section 1 tokenization and multiword splitting
+/// only; tagging, lemmatization, and dependency parsing require a `UDPipe Native Bundle` v1
+/// model (converted from UDPipe 2 or trained with `udpipe-resf-train`).
+///
+/// # Examples
+///
+/// ```rust,no_run
+/// use udpipe_resf_core::Pipeline;
+/// use udpipe_resf_neural::Model;
+///
+/// # fn main() -> udpipe_resf_infra::UdpipeResult<()> {
+/// let model = Model::load("model.udpipe2")?;
+/// let pipeline = Pipeline::new(&model, "tokenizer", Pipeline::DEFAULT, Pipeline::DEFAULT, "conllu")?;
+/// let conllu = pipeline.process("Hello world.")?;
+/// assert!(!conllu.is_empty());
+/// # Ok(())
+/// # }
+/// ```
 #[non_exhaustive]
 #[derive(Clone)]
 pub struct Model {
@@ -458,8 +528,14 @@ impl Model {
     /// `ufal.udpipe.Model.TOKENIZER_RANGES`.
     pub const TOKENIZER_RANGES: &'static str = "ranges";
 
-    /// Loads a model from `path`, automatically detecting `UDPipe Native Bundle` v1
-    /// or `.udpipe` container format from its header magic bytes.
+    /// Loads a model from `path`, detecting `UDPipe Native Bundle` v1 or `.udpipe` format
+    /// from its header magic bytes using default [`ModelLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UdpipeError::Io`] if `path` cannot be read, [`UdpipeError::BinaryCodec`] if
+    /// the magic header, checksum, or LZMA1/binary payload is invalid or exceeds limits, or
+    /// [`UdpipeError::Model`] / [`UdpipeError::Tensor`] if model metadata or weights are invalid.
     pub fn load(path: impl AsRef<Path>) -> UdpipeResult<Self> {
         Self::load_with_limits(path, ModelLimits::default())
     }
@@ -469,6 +545,11 @@ impl Model {
     /// For `UDPipe Native Bundle` v1 inputs, `limits.bundle` guards the bundle payload
     /// and `limits.binary` / `limits.lzma` are propagated when decoding embedded `.udpipe`
     /// tokenizer bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UdpipeError::Io`], [`UdpipeError::BinaryCodec`], [`UdpipeError::Model`], or
+    /// [`UdpipeError::Tensor`] when reading or validating the file fails.
     pub fn load_with_limits(path: impl AsRef<Path>, limits: ModelLimits) -> UdpipeResult<Self> {
         let path_ref = path.as_ref();
         let bytes = fs::read(path_ref)
@@ -477,6 +558,11 @@ impl Model {
     }
 
     /// Decodes a model from an in-memory byte slice using default [`ModelLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UdpipeError::BinaryCodec`], [`UdpipeError::Model`], or [`UdpipeError::Tensor`]
+    /// if the bytes do not match a valid model archive.
     pub fn from_bytes(bytes: &[u8]) -> UdpipeResult<Self> {
         Self::from_bytes_with_limits(bytes, ModelLimits::default())
     }
@@ -486,7 +572,12 @@ impl Model {
     /// Dispatches on magic bytes:
     /// - `b"UDPIPE2\0"` -> [`Udpipe2Model`] (`UDPipe Native Bundle` v1)
     /// - `b"\x12morphodita_parsito"` -> [`TokenizerModel`] (`.udpipe` Section 1)
-    /// - anything else (including empty slices) -> [`UdpipeError::BinaryCodec`]
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UdpipeError::BinaryCodec`] for empty inputs, unrecognized magic prefixes,
+    /// corrupt checksums, or limit violations, and [`UdpipeError::Model`] /
+    /// [`UdpipeError::Tensor`] for invalid model payloads.
     pub fn from_bytes_with_limits(bytes: &[u8], limits: ModelLimits) -> UdpipeResult<Self> {
         if bytes.starts_with(&BUNDLE_MAGIC) {
             let bundle = Udpipe2Bundle::from_bytes_with_limits(bytes, limits.bundle)?;

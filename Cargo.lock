@@ -1542,7 +1542,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "udpipe-resf"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "udpipe-resf-core",
  "udpipe-resf-infra",
@@ -1553,7 +1553,7 @@ dependencies = [
 
 [[package]]
 name = "udpipe-resf-cli"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "udpipe-resf",
  "udpipe-resf-server",
@@ -1561,7 +1561,7 @@ dependencies = [
 
 [[package]]
 name = "udpipe-resf-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1570,7 +1570,7 @@ dependencies = [
 
 [[package]]
 name = "udpipe-resf-infra"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1581,7 +1581,7 @@ dependencies = [
 
 [[package]]
 name = "udpipe-resf-neural"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1592,7 +1592,7 @@ dependencies = [
 
 [[package]]
 name = "udpipe-resf-server"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1601,7 +1601,7 @@ dependencies = [
 
 [[package]]
 name = "udpipe-resf-tokenizer"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "udpipe-resf-core",
  "udpipe-resf-infra",
@@ -1609,7 +1609,7 @@ dependencies = [
 
 [[package]]
 name = "udpipe-resf-train"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "candle-core",
  "udpipe-resf-core",
@@ -1801,7 +1801,7 @@ checksum = "f17a85883d4e6d00e8a97c586de764dabcc06133f7f1d55dce5cdc070ad7fe59"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
