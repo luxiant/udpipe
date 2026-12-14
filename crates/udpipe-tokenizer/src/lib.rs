@@ -1,6 +1,6 @@
 //! Pure-Rust tokenization, sentence segmentation, multiword splitting, and detokenization.
 //!
-//! This Layer 3 crate depends strictly on `udpipe-core` and `udpipe-infra` with zero
+//! This Layer 3 crate depends strictly on `udpipe-resf-core` and `udpipe-resf-infra` with zero
 //! new external dependencies. It provides the two-layer tokenizer wrapper
 //! (`RawTokenizer` + `TokenizerInputFormat`), pure-Rust rule tokenizers
 //! (`GenericTokenizer`, `CzechTokenizer`), a pure-Rust `f32` bidirectional GRU neural

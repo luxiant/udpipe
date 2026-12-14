@@ -9,7 +9,7 @@
 // DD:term:lemma-rule — Encode casing and prefix/suffix or absolute lemma rules compatibly with udpipe2_dataset.py.
 // DD:F-1 — Reject malformed lemma rules explicitly with UdpipeError::Format and avoid silent fallbacks.
 
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 const CASE_UPPER: char = '↑';
 const CASE_LOWER: char = '↓';

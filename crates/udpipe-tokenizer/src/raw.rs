@@ -9,9 +9,9 @@
 // DD:term:raw-tokenizer — Establish RawTokenizer boundary between low-level scanners and TokenizerInputFormat.
 // DD:F-1 — Propagate multiword expansion errors explicitly via UdpipeResult without panics.
 
-use udpipe_core::Sentence;
-use udpipe_infra::UdpipeResult;
-use udpipe_infra::unicode::{CategoryMask, category_mask, to_lowercase_char};
+use udpipe_resf_core::Sentence;
+use udpipe_resf_infra::UdpipeResult;
+use udpipe_resf_infra::unicode::{CategoryMask, category_mask, to_lowercase_char};
 
 /// Hard token-count threshold for emergency sentence splitting (`unicode_tokenizer.cpp`).
 pub(crate) const EMERGENCY_SPLIT_HARD_LIMIT: usize = 500;
@@ -92,7 +92,7 @@ pub trait RawTokenizer: Send {
 /// while returning [`UdpipeResult<()>`] to uphold strict error propagation.
 pub trait MultiwordExpander: Send + Sync {
     /// Appends a tokenized surface form and its computed `MISC` string to `sentence`,
-    /// expanding it into a [`udpipe_core::MultiwordToken`] and constituent words when applicable.
+    /// expanding it into a [`udpipe_resf_core::MultiwordToken`] and constituent words when applicable.
     fn append_token(&self, form: &str, misc: &str, sentence: &mut Sentence) -> UdpipeResult<()>;
 }
 

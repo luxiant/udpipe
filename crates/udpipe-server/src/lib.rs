@@ -1,6 +1,6 @@
 //! Pure safe Rust cross-platform multithreaded HTTP/1.1 REST server and client for UDPipe.
 //!
-//! Built directly on `std::net` and the default inference-only `udpipe` crate
+//! Built directly on `std::net` and the default inference-only `udpipe-resf` crate
 //! without introducing any new external dependencies.
 
 // DD:DQ-73 — Incorporate crates/udpipe-server with unidirectional udpipe dependency and zero new external crates.

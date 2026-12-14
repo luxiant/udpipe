@@ -2,8 +2,8 @@
 //! [`Model`] entry point.
 //!
 //! Bridges [`crate::Udpipe2Bundle`] / [`crate::Udpipe2Network`] and `.udpipe`
-//! [`udpipe_tokenizer::TokenizerModel`] into [`udpipe_core::Tokenizer`],
-//! [`udpipe_core::Annotator`], and [`udpipe_core::ModelBackend`] so callers can run
+//! [`udpipe_resf_tokenizer::TokenizerModel`] into [`udpipe_resf_core::Tokenizer`],
+//! [`udpipe_resf_core::Annotator`], and [`udpipe_resf_core::ModelBackend`] so callers can run
 //! `.udpipe` tokenizer files and integrated UDPipe 2 native bundles through a single
 //! `Model::load -> Pipeline::new -> pipeline.process` surface.
 
@@ -22,13 +22,13 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use udpipe_core::{
+use udpipe_resf_core::{
     AnnotationTasks, Annotator, AnnotatorOptions, DatasetMappings, FactorKind, InputFormat,
     ModelBackend, Sentence, Tokenizer,
 };
-use udpipe_infra::json::Udpipe2Manifest;
-use udpipe_infra::{BinaryLimits, LzmaLimits, NamedValues, UdpipeError, UdpipeResult};
-use udpipe_tokenizer::TokenizerModel;
+use udpipe_resf_infra::json::Udpipe2Manifest;
+use udpipe_resf_infra::{BinaryLimits, LzmaLimits, NamedValues, UdpipeError, UdpipeResult};
+use udpipe_resf_tokenizer::TokenizerModel;
 
 use crate::bundle::{BUNDLE_MAGIC, BundleLimits, Udpipe2Bundle};
 use crate::morpho::MorphoDictionary;
@@ -428,8 +428,8 @@ enum ModelInner {
 ///
 /// Automatically detects `UDPipe Native Bundle` v1 (`b"UDPIPE2\0"`) and legacy
 /// `.udpipe` tokenizer containers (`b"\x12morphodita_parsito"`) from magic bytes
-/// and implements [`udpipe_core::Tokenizer`], [`udpipe_core::Annotator`], and
-/// [`udpipe_core::ModelBackend`] for seamless [`udpipe_core::Pipeline`] execution.
+/// and implements [`udpipe_resf_core::Tokenizer`], [`udpipe_resf_core::Annotator`], and
+/// [`udpipe_resf_core::ModelBackend`] for seamless [`udpipe_resf_core::Pipeline`] execution.
 #[non_exhaustive]
 #[derive(Clone)]
 pub struct Model {
@@ -700,9 +700,11 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use udpipe_core::{DatasetMappings, Pipeline, generate_lemma_rule};
-    use udpipe_infra::container::{MultiwordSplitterSection, TokenizerSection, UdpipeContainer};
-    use udpipe_tokenizer::{GruTokenizer, GruTokenizerParams, MultiwordSplitter};
+    use udpipe_resf_core::{DatasetMappings, Pipeline, generate_lemma_rule};
+    use udpipe_resf_infra::container::{
+        MultiwordSplitterSection, TokenizerSection, UdpipeContainer,
+    };
+    use udpipe_resf_tokenizer::{GruTokenizer, GruTokenizerParams, MultiwordSplitter};
 
     use super::*;
     use crate::morpho::{InMemoryMorphoDictionary, MorphoAnalysis};

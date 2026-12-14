@@ -1,7 +1,7 @@
 //! UDPipe pure-Rust training infrastructure and model trainers.
 //!
 //! Isolates `candle-core` automatic differentiation behind internal wrappers and
-//! [`udpipe_infra::UdpipeError`], keeping the default `udpipe` inference crate
+//! [`udpipe_resf_infra::UdpipeError`], keeping the default `udpipe-resf` inference crate
 //! free of heavy ML dependencies unless the optional `train` feature is enabled.
 
 // DD:DQ-56 — Isolate candle-core behind udpipe-train and optional udpipe train/GPU features.

@@ -1,6 +1,6 @@
 //! Pure safe Rust UDPipe library facade.
 //!
-//! `udpipe` unifies UDPipe 1 tokenization/detokenization/I/O formats and UDPipe 2
+//! `udpipe-resf` unifies UDPipe 1 tokenization/detokenization/I/O formats and UDPipe 2
 //! multi-task neural tagging, lemmatization, dependency parsing, dataset encoding,
 //! and Universal Dependencies evaluation into a single thread-safe (`Send + Sync`)
 //! unidirectional pipeline without C++ FFI, Python `pickle`, or heavy ML runtime
@@ -9,7 +9,7 @@
 //! # Quick Start (Inference & Evaluation)
 //!
 //! ```rust
-//! use udpipe::{
+//! use udpipe_resf::{
 //!     Evaluator, NoopModelBackend, Pipeline, new_input_format, new_output_format,
 //! };
 //!
@@ -23,7 +23,7 @@
 //! }
 //! writer.finish_document(&mut conllu)?;
 //! let conllu_text = String::from_utf8(conllu)
-//!     .map_err(|err| udpipe::UdpipeError::Unicode(err.to_string()))?;
+//!     .map_err(|err| udpipe_resf::UdpipeError::Unicode(err.to_string()))?;
 //!
 //! // Run a Pipeline format conversion (CoNLL-U -> horizontal) and evaluate against gold.
 //! let backend = NoopModelBackend;
@@ -33,13 +33,13 @@
 //!
 //! let report = Evaluator::evaluate_conllu(&conllu_text, &conllu_text)?;
 //! assert!((report.tokens.f1 - 1.0).abs() < 1e-12);
-//! # Ok::<(), udpipe::UdpipeError>(())
+//! # Ok::<(), udpipe_resf::UdpipeError>(())
 //! ```
 //!
 //! # Optional Training & Offline Conversion (`feature = "train"`)
 //!
 //! Enable `features = ["train"]` (or `"train-cuda"` / `"train-metal"`) to access
-//! `udpipe::train` for GRU tokenizer training, multiword splitter training,
+//! `udpipe_resf::train` for GRU tokenizer training, multiword splitter training,
 //! UDPipe 2 multi-task neural training, native bundle packaging, and offline
 //! TensorFlow v2 / `.npz` conversion.
 
@@ -60,22 +60,23 @@
 // DD:DQ-71 — Complete udpipe::train facade with bundle_pack and convert offline conversion APIs.
 // DD:DQ-82 — Finalize top-level facade re-exports (Udpipe2Manifest, JsonValue, METRIC_NAMES) and runnable doctests.
 // DD:DQ-84 — Promote Udpipe2Manifest, JsonValue, and METRIC_NAMES to crate root while keeping lower-level factories in submodules.
+// DD:DQ-85 — Rename top-level public facade crate and workspace dependencies to the udpipe-resf namespace.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
 
-pub use udpipe_core::{
+pub use udpipe_resf_core::{
     AnnotationTasks, Annotator, AnnotatorOptions, Dataset, DatasetBatch, DatasetMappings,
     DatasetOptions, EmptyNode, EncodedSentence, EvaluationOptions, EvaluationReport, Evaluator,
     FactorKind, FactorMapping, InputFormat, METRIC_NAMES, MetricScore, ModelBackend,
     MultiwordToken, NoopModelBackend, OutputFormat, PAD_ID, Pipeline, ROOT_ID, Sentence, TokenMisc,
     Tokenizer, UNK_ID, Vocabulary, Word, apply_lemma_rule, generate_lemma_rule, new_output_format,
 };
-pub use udpipe_infra::json::{JsonValue, Udpipe2Manifest};
-pub use udpipe_infra::{
+pub use udpipe_resf_infra::json::{JsonValue, Udpipe2Manifest};
+pub use udpipe_resf_infra::{
     BinaryDecoder, BinaryEncoder, BinaryLimits, LzmaLimits, NamedValues, UdpipeContainer,
     UdpipeError, UdpipeResult,
 };
-pub use udpipe_neural::{
+pub use udpipe_resf_neural::{
     BUNDLE_FORMAT_VERSION, BUNDLE_MAGIC, BatchPrediction, BundleLimits, ConsistentFeatsTable,
     DenseWeights, HttpWEmbeddingConfig, HttpWEmbeddingProvider, InMemoryMorphoDictionary, Model,
     ModelLimits, MorphoAnalysis, MorphoDictionary, MorphoDisambiguation, MstOptions, MstResult,
@@ -84,39 +85,39 @@ pub use udpipe_neural::{
     Udpipe2Bundle, Udpipe2Model, Udpipe2Network, Udpipe2Weights, WEmbeddingBatch,
     WEmbeddingProvider, chu_liu_edmonds, chu_liu_edmonds_with_options,
 };
-pub use udpipe_tokenizer::{
+pub use udpipe_resf_tokenizer::{
     CzechTokenizer, Detokenizer, GenericTokenizer, GruCellWeights, GruMatrix, GruTokenizer,
     GruTokenizerParams, MultiwordExpander, MultiwordSplitter, TokenizerModel, TokenizerOptions,
     new_generic_tokenizer, new_input_format,
 };
 
-/// Foundational infrastructure utilities re-exported from `udpipe-infra`.
+/// Foundational infrastructure utilities re-exported from `udpipe-resf-infra`.
 pub mod infra {
-    pub use udpipe_infra::*;
+    pub use udpipe_resf_infra::*;
 }
 
-/// Core sentence model, I/O formats, and pipeline contracts re-exported from `udpipe-core`.
+/// Core sentence model, I/O formats, and pipeline contracts re-exported from `udpipe-resf-core`.
 pub mod core {
-    pub use udpipe_core::*;
+    pub use udpipe_resf_core::*;
 }
 
-/// Rule/GRU tokenizers, multiword splitter, `.udpipe` tokenizer model, and detokenizer re-exported from `udpipe-tokenizer`.
+/// Rule/GRU tokenizers, multiword splitter, `.udpipe` tokenizer model, and detokenizer re-exported from `udpipe-resf-tokenizer`.
 pub mod tokenizer {
-    pub use udpipe_tokenizer::*;
+    pub use udpipe_resf_tokenizer::*;
 }
 
-/// Pure safe Rust `f32` tensor kernels, RNN cells, MST decoder, and contextual embedding providers re-exported from `udpipe-neural`.
+/// Pure safe Rust `f32` tensor kernels, RNN cells, MST decoder, and contextual embedding providers re-exported from `udpipe-resf-neural`.
 pub mod neural {
-    pub use udpipe_neural::*;
+    pub use udpipe_resf_neural::*;
 }
 
-/// Pure safe Rust training infrastructure and model trainers re-exported from `udpipe-train`.
+/// Pure safe Rust training infrastructure and model trainers re-exported from `udpipe-resf-train`.
 ///
 /// # Example
 ///
 /// ```rust
-/// use udpipe::train::{MultiwordSplitterTrainer, MultiwordSplitterTrainerConfig, TrainDevice};
-/// use udpipe::{MultiwordToken, Sentence};
+/// use udpipe_resf::train::{MultiwordSplitterTrainer, MultiwordSplitterTrainerConfig, TrainDevice};
+/// use udpipe_resf::{MultiwordToken, Sentence};
 ///
 /// let mut sent = Sentence::new();
 /// sent.add_word("de");
@@ -127,9 +128,9 @@ pub mod neural {
 ///     .train(&[sent])?;
 /// assert_eq!(TrainDevice::Cpu.resolved_description()?, "cpu");
 /// assert!(!splitter.to_payload_bytes()?.is_empty());
-/// # Ok::<(), udpipe::UdpipeError>(())
+/// # Ok::<(), udpipe_resf::UdpipeError>(())
 /// ```
 #[cfg(feature = "train")]
 pub mod train {
-    pub use udpipe_train::*;
+    pub use udpipe_resf_train::*;
 }

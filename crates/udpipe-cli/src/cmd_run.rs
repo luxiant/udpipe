@@ -1,4 +1,4 @@
-//! Implementation of the `udpipe run` inference subcommand.
+//! Implementation of the `udpipe-resf run` inference subcommand.
 
 // DD:DQ-5 — Execute shared neural encoder once per batch via Model::annotate_batch.
 // DD:DQ-80 — Implement udpipe run with Pipeline, generic_tokenizer, immediate blocks, and UDPipe 2 inference overrides.
@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use udpipe::{
+use udpipe_resf::{
     AnnotationTasks, HttpWEmbeddingConfig, HttpWEmbeddingProvider, InMemoryMorphoDictionary, Model,
     ModelBackend, Pipeline, PrecomputedProvider, PredictOptions, RootConstraint, UdpipeError,
     new_input_format, new_output_format,
@@ -21,12 +21,12 @@ use crate::args::{
 };
 use crate::io_util::{process_with_outfile, read_utf8_file};
 
-/// Help text printed by `udpipe run --help`.
+/// Help text printed by `udpipe-resf run --help`.
 pub const RUN_HELP: &str = "\
-udpipe run - Tokenize, tag, lemmatize, and parse text with a UDPipe model
+udpipe-resf run - Tokenize, tag, lemmatize, and parse text with a UDPipe model
 
 USAGE:
-    udpipe run [OPTIONS] <model> [inputs...]
+    udpipe-resf run [OPTIONS] <model> [inputs...]
 
 ARGS:
     <model>                 Path to a .udpipe tokenizer or UDPipe Native Bundle v1 model
@@ -54,7 +54,7 @@ OPTIONS:
     -h, --help              Print help information and exit
 ";
 
-/// Validated options for `udpipe run`.
+/// Validated options for `udpipe-resf run`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunOptions {
@@ -96,7 +96,7 @@ pub struct RunOptions {
     pub timeout_ms: Option<u64>,
 }
 
-/// Parses CLI arguments for `udpipe run`.
+/// Parses CLI arguments for `udpipe-resf run`.
 pub fn parse_run_args(args: &[String]) -> CliResult<ParsedAction<RunOptions>> {
     let mut tokenize = false;
     let mut tokenizer: Option<String> = None;
@@ -201,7 +201,7 @@ pub fn parse_run_args(args: &[String]) -> CliResult<ParsedAction<RunOptions>> {
                 }
                 other => {
                     return Err(CliError::usage(format!(
-                        "unknown flag '{other}' for 'udpipe run'"
+                        "unknown flag '{other}' for 'udpipe-resf run'"
                     )));
                 }
             },
@@ -216,7 +216,7 @@ pub fn parse_run_args(args: &[String]) -> CliResult<ParsedAction<RunOptions>> {
 
     let Some((model_arg, rest_inputs)) = positionals.split_first() else {
         return Err(CliError::usage(
-            "missing required <model> argument for 'udpipe run'",
+            "missing required <model> argument for 'udpipe-resf run'",
         ));
     };
 
@@ -246,7 +246,7 @@ pub fn parse_run_args(args: &[String]) -> CliResult<ParsedAction<RunOptions>> {
     }))
 }
 
-/// Executes `udpipe run`.
+/// Executes `udpipe-resf run`.
 pub fn execute_run(args: &[String]) -> CliResult<()> {
     let opts = match parse_run_args(args)? {
         ParsedAction::Help => {
@@ -437,11 +437,11 @@ fn run_with_generic_tokenizer(
 
 fn process_sentence_block(
     model: &Model,
-    reader: &mut dyn udpipe::InputFormat,
+    reader: &mut dyn udpipe_resf::InputFormat,
     block: &str,
     tasks: AnnotationTasks,
-    annotator_opts: &udpipe::AnnotatorOptions,
-    formatter: &mut dyn udpipe::OutputFormat,
+    annotator_opts: &udpipe_resf::AnnotatorOptions,
+    formatter: &mut dyn udpipe_resf::OutputFormat,
     out: &mut dyn Write,
 ) -> CliResult<()> {
     let mut sentences = reader.read_sentences(block)?;

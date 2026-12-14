@@ -1,9 +1,9 @@
-//! Direct `.udpipe` Section 1 tokenizer model loader and [`udpipe_core::ModelBackend`].
+//! Direct `.udpipe` Section 1 tokenizer model loader and [`udpipe_resf_core::ModelBackend`].
 //!
-//! Loads existing `.udpipe` binary files via [`udpipe_infra::UdpipeContainer`] without external
+//! Loads existing `.udpipe` binary files via [`udpipe_resf_infra::UdpipeContainer`] without external
 //! conversion, decodes the tokenizer section (`Generic`, `Czech`, or `Gru`) and
 //! optional [`crate::MultiwordSplitter`], exposes legacy tagger/parser skip diagnostics,
-//! and integrates end-to-end with [`udpipe_core::Pipeline`].
+//! and integrates end-to-end with [`udpipe_resf_core::Pipeline`].
 
 // DD:DQ-4 — Load UDPipe 1 tokenizer and multiword splitter while ignoring legacy tagger/parser weights.
 // DD:DQ-8 — Load .udpipe tokenizer sections directly without external offline conversion.
@@ -16,11 +16,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use udpipe_core::{
+use udpipe_resf_core::{
     AnnotationTasks, AnnotatorOptions, InputFormat, ModelBackend, Sentence, Tokenizer,
 };
-use udpipe_infra::container::{LegacySectionSummary, TokenizerSection, UdpipeContainer};
-use udpipe_infra::{BinaryLimits, LzmaLimits, UdpipeError, UdpipeResult};
+use udpipe_resf_infra::container::{LegacySectionSummary, TokenizerSection, UdpipeContainer};
+use udpipe_resf_infra::{BinaryLimits, LzmaLimits, UdpipeError, UdpipeResult};
 
 use crate::czech::CzechTokenizer;
 use crate::generic::GenericTokenizer;
@@ -48,8 +48,8 @@ impl TokenizerKind {
 
 /// Thread-safe (`Send + Sync`) tokenizer model loaded directly from a `.udpipe` container.
 ///
-/// Implements both [`udpipe_core::Tokenizer`] and [`udpipe_core::ModelBackend`] so it
-/// can drive [`udpipe_core::Pipeline`] for tokenization and multiword expansion without
+/// Implements both [`udpipe_resf_core::Tokenizer`] and [`udpipe_resf_core::ModelBackend`] so it
+/// can drive [`udpipe_resf_core::Pipeline`] for tokenization and multiword expansion without
 /// interpreting legacy MorphoDiTa tagger or Parsito parser sections.
 #[non_exhaustive]
 #[derive(Debug, Clone)]
@@ -227,8 +227,8 @@ mod tests {
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use udpipe_core::Pipeline;
-    use udpipe_infra::container::{CzechTokenizerLanguage, MultiwordSplitterSection};
+    use udpipe_resf_core::Pipeline;
+    use udpipe_resf_infra::container::{CzechTokenizerLanguage, MultiwordSplitterSection};
 
     use super::*;
     use crate::gru::GruTokenizerParams;

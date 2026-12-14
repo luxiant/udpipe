@@ -11,8 +11,8 @@
 
 use std::collections::BTreeMap;
 
-use udpipe_infra::unicode::{GeneralCategory, general_category};
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::unicode::{GeneralCategory, general_category};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use crate::sentence::Sentence;
 

@@ -1,8 +1,9 @@
-//! Subprocess integration tests for the unified `udpipe` CLI binary.
+//! Subprocess integration tests for the unified `udpipe-resf` CLI binary.
 
 // DD:DQ-80 — Verify run, detokenize, evaluate, serve, client, and exit codes (0/1/2) via CARGO_BIN_EXE_udpipe.
 // DD:DQ-81 — Verify train (tokenizer, udpipe2, full), convert, and train-disabled rebuild guidance.
 // DD:DQ-83 — Run end-to-end CLI subprocess tests across both default and train-enabled builds.
+// DD:DQ-85 — Execute subprocess integration tests against CARGO_BIN_EXE_udpipe-resf.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -12,18 +13,18 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use udpipe::infra::container::{
+use udpipe_resf::infra::container::{
     MULTIWORD_SPLITTER_VERSION_MAX, MultiwordSplitterSection, TokenizerSection, UDPIPE_VERSION_MAX,
     UdpipeContainer,
 };
-use udpipe::neural::{BiaffineArcWeights, BiaffineLabelWeights, GruWeights};
-use udpipe::{
+use udpipe_resf::neural::{BiaffineArcWeights, BiaffineLabelWeights, GruWeights};
+use udpipe_resf::{
     Dataset, DatasetOptions, DenseWeights, FactorKind, MultiwordSplitter, ParserWeights,
     RnnLayerWeights, Sentence, TagHeadWeights, Tensor, TokenMisc, Udpipe2Bundle, Udpipe2Manifest,
     Udpipe2Weights,
 };
 
-const BIN: &str = env!("CARGO_BIN_EXE_udpipe");
+const BIN: &str = env!("CARGO_BIN_EXE_udpipe-resf");
 
 struct TempDirGuard {
     path: PathBuf,
@@ -230,7 +231,7 @@ fn cli_help_version_and_error_exit_codes() {
 
     let version = run_bin(&["--version"], None);
     assert_eq!(version.status.code(), Some(0));
-    assert!(String::from_utf8_lossy(&version.stdout).starts_with("udpipe "));
+    assert!(String::from_utf8_lossy(&version.stdout).starts_with("udpipe-resf "));
 
     let bad_cmd = run_bin(&["does-not-exist"], None);
     assert_eq!(bad_cmd.status.code(), Some(2));
@@ -734,7 +735,7 @@ fn cli_train_all_modes_and_convert_end_to_end() {
     let legacy_dir = tmp.path().join("legacy");
     fs::create_dir_all(&legacy_dir).unwrap();
     let full_bundle = Udpipe2Bundle::load(&full_out_path).unwrap();
-    let opt_json = udpipe::infra::json::to_json_pretty(full_bundle.manifest()).unwrap();
+    let opt_json = udpipe_resf::infra::json::to_json_pretty(full_bundle.manifest()).unwrap();
     fs::write(legacy_dir.join("options.json"), opt_json).unwrap();
     let map_json_path = legacy_dir.join("mappings.json");
     fs::write(

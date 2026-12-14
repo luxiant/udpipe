@@ -4,7 +4,7 @@
 
 // DD:DQ-82 — Provide runnable inference, multi-format output, and evaluation example.
 
-use udpipe::{
+use udpipe_resf::{
     Detokenizer, Evaluator, METRIC_NAMES, NoopModelBackend, Pipeline, UdpipeError, UdpipeResult,
     new_input_format, new_output_format,
 };

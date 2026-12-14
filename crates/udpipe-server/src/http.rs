@@ -1,5 +1,5 @@
 //! Pure safe Rust HTTP/1.1 transport layer (request parser, parameter decoders,
-//! and response writer) for `udpipe-server`.
+//! and response writer) for `udpipe-resf-server`.
 //!
 //! Supports `GET`, `POST`, `OPTIONS`, and `HEAD` requests, `Content-Length` and
 //! `Transfer-Encoding: chunked` framing, URL query strings,
@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{Read, Write};
 
-use udpipe::{UdpipeError, UdpipeResult};
+use udpipe_resf::{UdpipeError, UdpipeResult};
 
 /// Default maximum total size (in bytes) of the HTTP request line and headers (`64 KiB`).
 pub const DEFAULT_MAX_HEADER_BYTES: usize = 64 * 1024;
@@ -69,7 +69,7 @@ impl HttpMethod {
     }
 }
 
-/// HTTP response status codes emitted by `udpipe-server`.
+/// HTTP response status codes emitted by `udpipe-resf-server`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HttpStatus {

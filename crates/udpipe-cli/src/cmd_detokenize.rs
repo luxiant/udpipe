@@ -1,21 +1,21 @@
-//! Implementation of the `udpipe detokenize` subcommand.
+//! Implementation of the `udpipe-resf detokenize` subcommand.
 
 // DD:DQ-80 — Implement udpipe detokenize using Detokenizer and shared --outfile template handling.
 // DD:F-1 — Reject missing raw text file, unknown flags, and stdin + {} explicitly.
 
 use std::path::PathBuf;
 
-use udpipe::{Detokenizer, new_input_format, new_output_format};
+use udpipe_resf::{Detokenizer, new_input_format, new_output_format};
 
 use crate::args::{ArgCursor, ArgItem, CliError, CliResult, ParsedAction, parse_non_empty};
 use crate::io_util::{process_with_outfile, read_utf8_file, resolve_inputs};
 
-/// Help text printed by `udpipe detokenize --help`.
+/// Help text printed by `udpipe-resf detokenize --help`.
 pub const DETOKENIZE_HELP: &str = "\
-udpipe detokenize - Restore SpaceAfter=No annotations in CoNLL-U files from plain text
+udpipe-resf detokenize - Restore SpaceAfter=No annotations in CoNLL-U files from plain text
 
 USAGE:
-    udpipe detokenize [OPTIONS] <raw_text_file> [inputs...]
+    udpipe-resf detokenize [OPTIONS] <raw_text_file> [inputs...]
 
 ARGS:
     <raw_text_file>         Reference plain text file used to build the statistical detokenizer
@@ -26,7 +26,7 @@ OPTIONS:
     -h, --help              Print help information and exit
 ";
 
-/// Validated options for `udpipe detokenize`.
+/// Validated options for `udpipe-resf detokenize`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DetokenizeOptions {
@@ -38,7 +38,7 @@ pub struct DetokenizeOptions {
     pub outfile: Option<String>,
 }
 
-/// Parses CLI arguments for `udpipe detokenize`.
+/// Parses CLI arguments for `udpipe-resf detokenize`.
 pub fn parse_detokenize_args(args: &[String]) -> CliResult<ParsedAction<DetokenizeOptions>> {
     let mut outfile: Option<String> = None;
     let mut positionals: Vec<String> = Vec::new();
@@ -55,7 +55,7 @@ pub fn parse_detokenize_args(args: &[String]) -> CliResult<ParsedAction<Detokeni
                 }
                 other => {
                     return Err(CliError::usage(format!(
-                        "unknown flag '{other}' for 'udpipe detokenize'"
+                        "unknown flag '{other}' for 'udpipe-resf detokenize'"
                     )));
                 }
             },
@@ -64,7 +64,7 @@ pub fn parse_detokenize_args(args: &[String]) -> CliResult<ParsedAction<Detokeni
 
     let Some((raw_arg, rest_inputs)) = positionals.split_first() else {
         return Err(CliError::usage(
-            "missing required <raw_text_file> argument for 'udpipe detokenize'",
+            "missing required <raw_text_file> argument for 'udpipe-resf detokenize'",
         ));
     };
 
@@ -78,7 +78,7 @@ pub fn parse_detokenize_args(args: &[String]) -> CliResult<ParsedAction<Detokeni
     }))
 }
 
-/// Executes `udpipe detokenize`.
+/// Executes `udpipe-resf detokenize`.
 pub fn execute_detokenize(args: &[String]) -> CliResult<()> {
     let opts = match parse_detokenize_args(args)? {
         ParsedAction::Help => {

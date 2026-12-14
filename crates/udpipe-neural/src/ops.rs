@@ -10,7 +10,7 @@
 // DD:DQ-14 — Mark extensible parameter structs as #[non_exhaustive] with explicit constructors.
 // DD:F-1 — Propagate shape, index, and numerical failures through UdpipeError::Tensor.
 
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use crate::tensor::{Tensor, checked_numel, validate_slice_finite};
 

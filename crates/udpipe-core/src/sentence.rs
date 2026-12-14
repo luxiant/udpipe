@@ -10,7 +10,7 @@
 // DD:DQ-20 — Implement lossless Sentence, Word, MultiwordToken, EmptyNode, and TokenMisc.
 // DD:F-1 — Validate head bounds explicitly and avoid silent fallbacks or panics.
 
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 /// Default surface form, lemma, tags, and features for the virtual root node.
 pub const ROOT_FORM: &str = "<root>";

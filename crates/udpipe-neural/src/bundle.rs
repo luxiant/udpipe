@@ -21,12 +21,12 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use udpipe_core::{DatasetMappings, FactorKind};
-use udpipe_infra::binary::{BinaryDecoder, BinaryEncoder, BinaryLimits};
-use udpipe_infra::hash::fnv1a_64;
-use udpipe_infra::json::{Udpipe2Manifest, from_json_str, to_json_string};
-use udpipe_infra::unicode::validate_utf8;
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_core::{DatasetMappings, FactorKind};
+use udpipe_resf_infra::binary::{BinaryDecoder, BinaryEncoder, BinaryLimits};
+use udpipe_resf_infra::hash::fnv1a_64;
+use udpipe_resf_infra::json::{Udpipe2Manifest, from_json_str, to_json_string};
+use udpipe_resf_infra::unicode::validate_utf8;
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use crate::network::{
     ConsistentFeatsTable, DenseWeights, PARSER_TAG_EMBED_DIM, ParserTagEmbeddings, ParserWeights,
@@ -863,7 +863,7 @@ fn unflatten_canonical_tensors(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use udpipe_core::generate_lemma_rule;
+    use udpipe_resf_core::generate_lemma_rule;
 
     fn assert_send_sync<T: Send + Sync>() {}
 

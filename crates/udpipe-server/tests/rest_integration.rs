@@ -1,8 +1,8 @@
-//! End-to-end loopback integration tests for `udpipe-server` (`DQ-74`, `DQ-75`, `DQ-76`, `DQ-77`).
+//! End-to-end loopback integration tests for `udpipe-resf-server` (`DQ-74`, `DQ-75`, `DQ-76`, `DQ-77`).
 //!
 //! Spins up real `127.0.0.1:0` servers backed by synthetic `.udpipe` GRU+MWT
 //! tokenizer models and synthetic `UDPipe Native Bundle` v1 models built strictly
-//! through the public `udpipe` API.
+//! through the public `udpipe-resf` API.
 
 // DD:DQ-5 — Verify single-batch annotation parity between REST /process and Pipeline::process.
 // DD:DQ-74 — Verify ModelRegistry aliases/prefixes, UdpipeServer bounded pool, and graceful shutdown port release.
@@ -17,16 +17,16 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use udpipe::infra::container::{MultiwordSplitterSection, TokenizerSection, UdpipeContainer};
-use udpipe::infra::json::Udpipe2Manifest;
-use udpipe::neural::{BiaffineArcWeights, BiaffineLabelWeights, GruWeights, LstmWeights};
-use udpipe::{
+use udpipe_resf::infra::container::{MultiwordSplitterSection, TokenizerSection, UdpipeContainer};
+use udpipe_resf::infra::json::Udpipe2Manifest;
+use udpipe_resf::neural::{BiaffineArcWeights, BiaffineLabelWeights, GruWeights, LstmWeights};
+use udpipe_resf::{
     ConsistentFeatsTable, DatasetMappings, DenseWeights, FactorKind, GruTokenizer,
     GruTokenizerParams, InMemoryMorphoDictionary, Model, MorphoAnalysis, MultiwordSplitter,
     ParserWeights, Pipeline, RnnLayerWeights, TagHeadWeights, Tensor, Udpipe2Bundle,
     Udpipe2Weights, UdpipeError, generate_lemma_rule,
 };
-use udpipe_server::{
+use udpipe_resf_server::{
     ClientConfig, DEFAULT_ACKNOWLEDGEMENTS_URL, ModelRegistry, ModelSpec, ProcessRequest,
     RequestEncoding, ServerConfig, ServerLimits, UdpipeClient, UdpipeServer,
 };
@@ -346,7 +346,7 @@ fn end_to_end_models_process_encodings_batching_and_pipeline_parity() {
 
     // 2. Direct Pipeline::process baseline vs MultipartFormData, FormUrlEncoded, QueryGet
     let input_text = "pes be\u{030C}z\u{030C}i\u{0301}.\ndel pes."; // NFD combining marks -> NFC
-    let nfc_text = udpipe::infra::unicode::normalize_nfc(input_text);
+    let nfc_text = udpipe_resf::infra::unicode::normalize_nfc(input_text);
     let pipeline = Pipeline::new(
         &direct_full_model,
         "tokenizer",

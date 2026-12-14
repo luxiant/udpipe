@@ -19,7 +19,7 @@ use std::net::{Shutdown, TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 use serde::Deserialize;
-use udpipe::{NamedValues, Pipeline, UdpipeError, UdpipeResult, new_input_format};
+use udpipe_resf::{NamedValues, Pipeline, UdpipeError, UdpipeResult, new_input_format};
 
 use crate::http::{DEFAULT_MAX_HEADER_BYTES, percent_encode};
 
@@ -479,7 +479,7 @@ impl UdpipeClient {
         })
     }
 
-    /// Splits `request.data` along the same boundaries as [`udpipe::InputFormat::split_immediate_blocks`],
+    /// Splits `request.data` along the same boundaries as [`udpipe_resf::InputFormat::split_immediate_blocks`],
     /// greedily merges adjacent blocks up to `max_chunk_bytes` (sending any single indivisible
     /// block exceeding `max_chunk_bytes` intact as one chunk without truncating), and joins
     /// the resulting outputs in order.

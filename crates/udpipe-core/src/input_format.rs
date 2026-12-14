@@ -3,13 +3,13 @@
 //! Preserves UDPipe 1's streaming lifecycle (`reset_document`, `set_text`,
 //! `next_sentence`) alongside Rust convenience helpers (`read_sentences`,
 //! `split_immediate_blocks`) and explicit line-numbered
-//! [`udpipe_infra::UdpipeError::Format`] reporting.
+//! [`udpipe_resf_infra::UdpipeError::Format`] reporting.
 
 // DD:DQ-6 — Maintain ufal.udpipe InputFormat lifecycle and factory conventions in idiomatic Rust.
 // DD:DQ-21 — Implement CoNLL-U (v1/v2), horizontal, vertical, and presegmented input formats.
 // DD:F-1 — Reject malformed CoNLL-U rows and unknown option keys explicitly without silent fallback.
 
-use udpipe_infra::{NamedValues, UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{NamedValues, UdpipeError, UdpipeResult};
 
 use crate::sentence::{EmptyNode, MultiwordToken, Sentence, TokenMisc};
 
@@ -70,7 +70,7 @@ pub trait InputFormat: Send {
 /// such as `"conllu"`, `"conllu=v1"`, `"horizontal"`, or `"vertical"`.
 ///
 /// Passing `"generic_tokenizer"` returns [`UdpipeError::Model`] because tokenizer
-/// implementations reside in the downstream `udpipe-tokenizer` crate. Unknown
+/// implementations reside in the downstream `udpipe-resf-tokenizer` crate. Unknown
 /// formats (including `"plaintext"`) and unknown option keys return
 /// [`UdpipeError::InvalidOption`].
 pub fn new_input_format(name: &str) -> UdpipeResult<Box<dyn InputFormat>> {
@@ -84,7 +84,7 @@ pub fn new_input_format(name: &str) -> UdpipeResult<Box<dyn InputFormat>> {
         "horizontal" => new_horizontal_input_format(options),
         "vertical" => new_vertical_input_format(options),
         "generic_tokenizer" => Err(UdpipeError::Model(
-            "input format 'generic_tokenizer' requires the udpipe-tokenizer crate or a model-backed tokenizer"
+            "input format 'generic_tokenizer' requires the udpipe-resf-tokenizer crate or a model-backed tokenizer"
                 .to_string(),
         )),
         other => Err(UdpipeError::InvalidOption(format!(

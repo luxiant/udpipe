@@ -23,7 +23,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use crate::ops::concat_last_dim;
 use crate::tensor::{Tensor, checked_numel};
@@ -1644,6 +1644,53 @@ mod tests {
         assert!(matches!(missing_err, UdpipeError::Io { path: Some(_), .. }));
     }
 
+    // DD:DQ-86 — Stabilize loopback mock HTTP server request framing, write-half shutdown, and test timeouts deterministically.
+    fn read_mock_http_request(stream: &mut TcpStream) -> String {
+        let timeout = Duration::from_secs(15);
+        stream.set_read_timeout(Some(timeout)).unwrap();
+        stream.set_write_timeout(Some(timeout)).unwrap();
+
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 1024];
+        let header_end = loop {
+            if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                break pos + 4;
+            }
+            let n = stream.read(&mut chunk).unwrap();
+            assert!(n > 0, "unexpected EOF while reading mock HTTP headers");
+            buf.extend_from_slice(&chunk[..n]);
+        };
+
+        let header_str = std::str::from_utf8(&buf[..header_end - 4]).unwrap();
+        let mut content_length = 0usize;
+        for line in header_str.split("\r\n").skip(1) {
+            if let Some((name, val)) = line.split_once(':')
+                && name.trim().eq_ignore_ascii_case("content-length")
+            {
+                content_length = val.trim().parse::<usize>().unwrap();
+            }
+        }
+
+        let total_expected = header_end + content_length;
+        while buf.len() < total_expected {
+            let n = stream.read(&mut chunk).unwrap();
+            assert!(
+                n > 0,
+                "unexpected EOF while reading mock HTTP body (got {}/{total_expected} bytes)",
+                buf.len()
+            );
+            buf.extend_from_slice(&chunk[..n]);
+        }
+
+        String::from_utf8_lossy(&buf[..total_expected]).into_owned()
+    }
+
+    fn finish_mock_http_stream(mut stream: TcpStream) {
+        stream.flush().unwrap();
+        let _ = stream.shutdown(std::net::Shutdown::Write);
+        drop(stream);
+    }
+
     #[test]
     fn http_provider_talks_to_mock_server_with_eof_chunked_status_and_error_handling() {
         // Reject unsupported scheme and empty model early.
@@ -1669,21 +1716,18 @@ mod tests {
         let server = thread::spawn(move || {
             // Request 1: GET /status
             let (mut stream, _) = listener.accept().unwrap();
-            let mut req_buf = [0u8; 2048];
-            let n = stream.read(&mut req_buf).unwrap();
-            let req_text = String::from_utf8_lossy(&req_buf[..n]);
+            let req_text = read_mock_http_request(&mut stream);
             assert!(req_text.starts_with("GET /status HTTP/1.1\r\n"));
             stream
                 .write_all(
                     b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"status\": \"UP\"}",
                 )
                 .unwrap();
-            drop(stream);
+            finish_mock_http_stream(stream);
 
             // Request 2: POST /wembeddings with wembeddings_server.py EOF-terminated stream
             let (mut stream, _) = listener.accept().unwrap();
-            let n = stream.read(&mut req_buf).unwrap();
-            let req_text = String::from_utf8_lossy(&req_buf[..n]);
+            let req_text = read_mock_http_request(&mut stream);
             assert!(req_text.starts_with("POST /wembeddings HTTP/1.1\r\n"));
             assert!(req_text.contains("\"model\":\"test-model\""));
             stream
@@ -1692,11 +1736,12 @@ mod tests {
                 )
                 .unwrap();
             stream.write_all(&payload_eof).unwrap();
-            drop(stream);
+            finish_mock_http_stream(stream);
 
             // Request 3: POST /wembeddings with Transfer-Encoding: chunked
             let (mut stream, _) = listener.accept().unwrap();
-            let _ = stream.read(&mut req_buf).unwrap();
+            let req_text = read_mock_http_request(&mut stream);
+            assert!(req_text.starts_with("POST /wembeddings HTTP/1.1\r\n"));
             stream
                 .write_all(
                     b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
@@ -1709,32 +1754,34 @@ mod tests {
             write!(stream, "{:x}\r\n", payload_chunked.len() - mid).unwrap();
             stream.write_all(&payload_chunked[mid..]).unwrap();
             stream.write_all(b"\r\n0\r\n\r\n").unwrap();
-            drop(stream);
+            finish_mock_http_stream(stream);
 
             // Request 4: HTTP 500 error
             let (mut stream, _) = listener.accept().unwrap();
-            let _ = stream.read(&mut req_buf).unwrap();
+            let req_text = read_mock_http_request(&mut stream);
+            assert!(req_text.starts_with("POST /wembeddings HTTP/1.1\r\n"));
             stream
                 .write_all(
                     b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 4\r\nConnection: close\r\n\r\nboom",
                 )
                 .unwrap();
-            drop(stream);
+            finish_mock_http_stream(stream);
 
             // Request 5: Unsupported Content-Encoding: gzip
             let (mut stream, _) = listener.accept().unwrap();
-            let _ = stream.read(&mut req_buf).unwrap();
+            let req_text = read_mock_http_request(&mut stream);
+            assert!(req_text.starts_with("POST /wembeddings HTTP/1.1\r\n"));
             stream
                 .write_all(
                     b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi",
                 )
                 .unwrap();
-            drop(stream);
+            finish_mock_http_stream(stream);
         });
 
         let provider = HttpWEmbeddingProvider::new(
             HttpWEmbeddingConfig::new(format!("http://{addr}"), "test-model")
-                .with_timeout(Duration::from_secs(5)),
+                .with_timeout(Duration::from_secs(15)),
         )
         .unwrap();
 

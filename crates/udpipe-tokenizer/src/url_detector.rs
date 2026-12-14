@@ -9,7 +9,7 @@
 // DD:DQ-34 — Follow ragel_tokenizer::ragel_url_email (v0/v1/v2) as the shared URL/email detector canon.
 // DD:F-1 — Deterministic prefix matching with zero regex or unsafe dependencies.
 
-use udpipe_infra::unicode::CategoryMask;
+use udpipe_resf_infra::unicode::CategoryMask;
 
 use crate::raw::{CharInfo, TokenSpan, make_span};
 

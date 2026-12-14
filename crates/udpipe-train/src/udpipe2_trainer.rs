@@ -12,13 +12,13 @@
 // DD:F-1 — Validate all hyperparameters, embedding dims, schedules, and non-empty corpora before training.
 // DD:F-2 — Keep candle_core types strictly internal behind UdpipeError and pure-Rust Udpipe2Weights/Udpipe2Bundle.
 
-use udpipe_core::{
+use udpipe_resf_core::{
     AnnotationTasks, Dataset, DatasetMappings, DatasetOptions, EvaluationOptions, EvaluationReport,
     Evaluator, FactorKind, Sentence,
 };
-use udpipe_infra::json::Udpipe2Manifest;
-use udpipe_infra::{UdpipeError, UdpipeResult};
-use udpipe_neural::{
+use udpipe_resf_infra::json::Udpipe2Manifest;
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_neural::{
     ConsistentFeatsTable, NoneProvider, PrecomputedProvider, PredictOptions,
     Tensor as NeuralTensor, Udpipe2Bundle, Udpipe2Network, Udpipe2Weights, WEmbeddingProvider,
 };
@@ -760,8 +760,8 @@ fn clone_bare_sentence_for_eval(src: &Sentence) -> Sentence {
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use udpipe_core::new_conllu_input_format;
-    use udpipe_neural::{WEmbeddingBatch, WEmbeddingProvider};
+    use udpipe_resf_core::new_conllu_input_format;
+    use udpipe_resf_neural::{WEmbeddingBatch, WEmbeddingProvider};
 
     use super::*;
 

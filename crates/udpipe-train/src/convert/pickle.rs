@@ -13,9 +13,9 @@
 
 use std::collections::BTreeMap;
 
-use udpipe_core::{DatasetMappings, FactorKind, FactorMapping, Vocabulary};
-use udpipe_infra::unicode::validate_utf8;
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_core::{DatasetMappings, FactorKind, FactorMapping, Vocabulary};
+use udpipe_resf_infra::unicode::validate_utf8;
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use super::ConvertLimits;
 

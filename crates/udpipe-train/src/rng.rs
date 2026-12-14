@@ -8,7 +8,7 @@
 // DD:F-1 — Guarantee deterministic parameter initialization and shuffling from explicit seeds.
 
 use candle_core::{Device, Var};
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use crate::device::map_candle_err;
 

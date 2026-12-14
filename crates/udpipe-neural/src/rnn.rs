@@ -16,7 +16,7 @@
 // DD:DQ-14 — Mark extensible RNN weight and output types as #[non_exhaustive] with explicit constructors.
 // DD:F-1 — Reject dimension mismatches, invalid sequence lengths, and non-finite inputs via UdpipeError::Tensor.
 
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use crate::ops::{concat_last_dim, sigmoid_scalar};
 use crate::tensor::{Tensor, checked_numel};

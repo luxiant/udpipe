@@ -23,7 +23,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use serde::Serialize;
-use udpipe::{
+use udpipe_resf::{
     AnnotationTasks, ModelBackend, Pipeline, UdpipeError, UdpipeResult, new_input_format,
     new_output_format,
 };
@@ -605,7 +605,7 @@ fn execute_process(
     // Input stage selection:
     // If `tokenizer` is present and != "none" (including ""), prefer model.new_tokenizer(opts)
     // even if `input` is also specified. Otherwise use `input` (default "conllu"), supporting
-    // `generic_tokenizer` (with options) via top-level `udpipe::new_input_format`.
+    // `generic_tokenizer` (with options) via top-level `udpipe_resf::new_input_format`.
     let mut reader = match params.get("tokenizer").map(String::as_str) {
         Some(tok_opts) if tok_opts != Pipeline::NONE => {
             if !model.supports_tokenizer() {
@@ -652,7 +652,7 @@ fn execute_process(
     let mut output_format = new_output_format(output_spec).map_err(map_client_or_server_error)?;
 
     // NFC normalize input data before tokenization/parsing.
-    let normalized_data = udpipe::infra::unicode::normalize_nfc(raw_data);
+    let normalized_data = udpipe_resf::infra::unicode::normalize_nfc(raw_data);
 
     reader.reset_document(None);
     let mut sentences = reader
@@ -685,7 +685,7 @@ fn execute_process(
         }
     }
 
-    // Single batch call (DQ-5), also validating tagger/parser options via udpipe::Model even on empty sentence batches.
+    // Single batch call (DQ-5), also validating tagger/parser options via udpipe_resf::Model even on empty sentence batches.
     model
         .annotate_batch(&mut sentences, tasks, &annotator_opts)
         .map_err(map_annotation_error)?;
@@ -765,8 +765,10 @@ mod tests {
     use super::*;
     use crate::http::{HttpHeaders, HttpMethod};
     use crate::registry::ModelSpec;
-    use udpipe::infra::container::{MultiwordSplitterSection, TokenizerSection, UdpipeContainer};
-    use udpipe::{Model, MultiwordSplitter};
+    use udpipe_resf::infra::container::{
+        MultiwordSplitterSection, TokenizerSection, UdpipeContainer,
+    };
+    use udpipe_resf::{Model, MultiwordSplitter};
 
     fn assert_send_sync<T: Send + Sync>() {}
 

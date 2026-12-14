@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use udpipe_core::{
+use udpipe_resf_core::{
     InputFormat, Sentence, TokenMisc, Word,
     input_format::{
         GENERIC_TOKENIZER_NORMALIZED_SPACES, GENERIC_TOKENIZER_PRESEGMENTED,
@@ -22,8 +22,8 @@ use udpipe_core::{
     },
     new_presegmented_tokenizer,
 };
-use udpipe_infra::unicode::category_mask;
-use udpipe_infra::{NamedValues, UdpipeError, UdpipeResult};
+use udpipe_resf_infra::unicode::category_mask;
+use udpipe_resf_infra::{NamedValues, UdpipeError, UdpipeResult};
 
 use crate::raw::{MultiwordExpander, RawTokenizer, TokenSpan, is_tokenizer_space};
 
@@ -379,7 +379,7 @@ fn build_text_comment(sentence: &Sentence) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use udpipe_core::MultiwordToken;
+    use udpipe_resf_core::MultiwordToken;
 
     struct WhitespaceSplitRaw {
         text: String,

@@ -5,8 +5,8 @@
 // DD:DQ-72 — Strictly accept 2D C-order |b1 (0x00/0x01) bool tables and 1D/2D <f4/<f2 arrays in offline conversion.
 // DD:F-1 — Reject malformed headers, Fortran order, unsupported dtypes, non-binary bools, and non-finite floats.
 
-use udpipe_infra::{UdpipeError, UdpipeResult};
-use udpipe_neural::Tensor;
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_neural::Tensor;
 
 const NPY_MAGIC: &[u8; 6] = b"\x93NUMPY";
 

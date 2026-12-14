@@ -1,5 +1,5 @@
 [package]
-name = "udpipe-train"
+name = "udpipe-resf-train"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,10 +11,10 @@ cuda = ["candle-core/cuda"]
 metal = ["candle-core/metal"]
 
 [dependencies]
-udpipe-infra.workspace = true
-udpipe-core.workspace = true
-udpipe-tokenizer.workspace = true
-udpipe-neural.workspace = true
+udpipe-resf-infra.workspace = true
+udpipe-resf-core.workspace = true
+udpipe-resf-tokenizer.workspace = true
+udpipe-resf-neural.workspace = true
 candle-core.workspace = true
 
 [lints]

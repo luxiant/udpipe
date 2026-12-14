@@ -1,8 +1,8 @@
-//! External integration tests exercising `udpipe` top-level core facade re-exports.
+//! External integration tests exercising `udpipe-resf` top-level core facade re-exports.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use udpipe::{
+use udpipe_resf::{
     AnnotationTasks, AnnotatorOptions, Dataset, DatasetBatch, DatasetMappings, DatasetOptions,
     EmptyNode, EncodedSentence, EvaluationOptions, EvaluationReport, Evaluator, FactorKind,
     InputFormat, MetricScore, ModelBackend, MultiwordToken, NoopModelBackend, PAD_ID, Pipeline,
@@ -192,8 +192,8 @@ fn facade_pipeline_runs_single_batch_and_rejects_unsupported_noop_requests() {
     .unwrap();
     assert_eq!(conv.process("A B\n").unwrap(), "A\nB\n\n");
 
-    // Verify udpipe::core module path is also accessible
-    assert_eq!(udpipe::core::ROOT_FORM, "<root>");
+    // Verify udpipe_resf::core module path is also accessible
+    assert_eq!(udpipe_resf::core::ROOT_FORM, "<root>");
 }
 
 #[test]

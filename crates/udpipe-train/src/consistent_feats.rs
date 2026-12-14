@@ -11,9 +11,9 @@
 // DD:DQ-67 — Enforce STOP-0 valrules zero/false count rules, unknown-feature retention, and empty UPOS/FEATS normalization to "_".
 // DD:F-1 — Reject malformed JSON, missing language keys, invalid FEATS syntax, and absent vocabularies explicitly.
 
-use udpipe_core::{DatasetMappings, FactorKind, PAD_TOKEN, ROOT_TOKEN, Sentence, UNK_TOKEN};
-use udpipe_infra::json::{JsonValue, from_json_str};
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_core::{DatasetMappings, FactorKind, PAD_TOKEN, ROOT_TOKEN, Sentence, UNK_TOKEN};
+use udpipe_resf_infra::json::{JsonValue, from_json_str};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 const SPECIAL_FEATS_TOKENS: [&str; 4] = [PAD_TOKEN, UNK_TOKEN, ROOT_TOKEN, "_"];
 
@@ -315,8 +315,8 @@ fn valrules_format_error(message: impl Into<String>) -> UdpipeError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use udpipe_core::{Dataset, DatasetOptions, FactorMapping, Vocabulary};
-    use udpipe_neural::ConsistentFeatsTable;
+    use udpipe_resf_core::{Dataset, DatasetOptions, FactorMapping, Vocabulary};
+    use udpipe_resf_neural::ConsistentFeatsTable;
 
     fn sample_mappings_and_sentences() -> (DatasetMappings, Vec<Sentence>) {
         let mut s1 = Sentence::new();

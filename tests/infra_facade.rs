@@ -1,17 +1,17 @@
-//! Integration tests verifying top-level `udpipe` facade re-exports.
+//! Integration tests verifying top-level `udpipe-resf` facade re-exports.
 
 use std::io::Cursor;
 
-use udpipe::infra::container::{MultiwordSplitterSection, TokenizerSection};
-use udpipe::infra::hash::{FNV1A_64_OFFSET_BASIS, fnv1a_64, fnv1a_64_str};
-use udpipe::infra::json::{
+use udpipe_resf::infra::container::{MultiwordSplitterSection, TokenizerSection};
+use udpipe_resf::infra::hash::{FNV1A_64_OFFSET_BASIS, fnv1a_64, fnv1a_64_str};
+use udpipe_resf::infra::json::{
     JsonValue, Udpipe2Manifest, from_json_str, read_jsonl, to_json_string, write_jsonl,
 };
-use udpipe::infra::lzma::{compress_chunk, decompress_chunk};
-use udpipe::infra::unicode::{
+use udpipe_resf::infra::lzma::{compress_chunk, decompress_chunk};
+use udpipe_resf::infra::unicode::{
     CategoryMask, category_mask, normalize_nfc, normalize_nfd, to_titlecase, validate_utf8,
 };
-use udpipe::{
+use udpipe_resf::{
     BinaryDecoder, BinaryEncoder, BinaryLimits, LzmaLimits, NamedValues, UdpipeContainer,
     UdpipeError, UdpipeResult,
 };
@@ -89,7 +89,7 @@ fn facade_exposes_json_and_udpipe2_manifest() {
     let streamed: Vec<Udpipe2Manifest> = read_jsonl(Cursor::new(buf)).unwrap();
     assert_eq!(streamed, vec![manifest]);
 
-    // Verify #[non_exhaustive] construction via Udpipe2Manifest::new from outside udpipe-infra
+    // Verify #[non_exhaustive] construction via Udpipe2Manifest::new from outside udpipe-resf-infra
     let mut created = Udpipe2Manifest::new("en-ewt");
     created.threads = 2;
     assert_eq!(created.model, "en-ewt");

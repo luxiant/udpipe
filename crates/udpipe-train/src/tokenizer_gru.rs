@@ -14,11 +14,11 @@
 use std::collections::BTreeMap;
 
 use candle_core::{Device, Tensor, Var};
-use udpipe_core::{Sentence, TokenMisc};
-use udpipe_infra::unicode::{CategoryMask, category_mask};
-use udpipe_infra::{NamedValues, UdpipeError, UdpipeResult};
-use udpipe_tokenizer::gru::GRU_SUPPORTED_DIMS;
-use udpipe_tokenizer::{GruCellWeights, GruMatrix, GruTokenizer, GruTokenizerParams};
+use udpipe_resf_core::{Sentence, TokenMisc};
+use udpipe_resf_infra::unicode::{CategoryMask, category_mask};
+use udpipe_resf_infra::{NamedValues, UdpipeError, UdpipeResult};
+use udpipe_resf_tokenizer::gru::GRU_SUPPORTED_DIMS;
+use udpipe_resf_tokenizer::{GruCellWeights, GruMatrix, GruTokenizer, GruTokenizerParams};
 
 use crate::device::{TrainDevice, map_candle_err, tensor_log_softmax, tensor_sigmoid};
 use crate::metrics::{
@@ -1388,7 +1388,7 @@ fn parse_bool_opt(key: &str, value: &str) -> UdpipeResult<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use udpipe_core::Tokenizer;
+    use udpipe_resf_core::Tokenizer;
 
     fn make_sentence(tokens: &[(&str, bool)]) -> Sentence {
         let mut s = Sentence::new();
@@ -1422,7 +1422,7 @@ mod tests {
     }
 
     /// Reference pure-f32 forward pass implementing the exact equation of
-    /// `udpipe_tokenizer::gru::GruNetworkData::classify` over `GruTokenizerParams`.
+    /// `udpipe_resf_tokenizer::gru::GruNetworkData::classify` over `GruTokenizerParams`.
     fn pure_f32_reference_logits(params: &GruTokenizerParams, chars: &[char]) -> Vec<[f32; 3]> {
         let n = chars.len();
         let dim = params.dim;

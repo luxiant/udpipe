@@ -8,7 +8,7 @@ use std::fs::{self, File};
 use std::io::{self, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
-use udpipe::UdpipeError;
+use udpipe_resf::UdpipeError;
 
 use crate::args::{CliError, CliResult};
 

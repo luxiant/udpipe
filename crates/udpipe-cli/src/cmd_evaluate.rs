@@ -1,4 +1,4 @@
-//! Implementation of the `udpipe evaluate` subcommand.
+//! Implementation of the `udpipe-resf evaluate` subcommand.
 
 // DD:DQ-80 — Implement udpipe evaluate with official 13-metric UD Evaluator, -c/--counts, --no-single-root, and '-' stdin.
 // DD:F-1 — Reject missing positional files, extra arguments, and unknown flags explicitly.
@@ -6,17 +6,17 @@
 use std::io::{self, Read};
 use std::path::PathBuf;
 
-use udpipe::{EvaluationOptions, Evaluator};
+use udpipe_resf::{EvaluationOptions, Evaluator};
 
 use crate::args::{ArgCursor, ArgItem, CliError, CliResult, ParsedAction};
 use crate::io_util::read_utf8_file;
 
-/// Help text printed by `udpipe evaluate --help`.
+/// Help text printed by `udpipe-resf evaluate --help`.
 pub const EVALUATE_HELP: &str = "\
-udpipe evaluate - Compute official Universal Dependencies 13-metric evaluation scores
+udpipe-resf evaluate - Compute official Universal Dependencies 13-metric evaluation scores
 
 USAGE:
-    udpipe evaluate [OPTIONS] <gold_conllu> <system_conllu>
+    udpipe-resf evaluate [OPTIONS] <gold_conllu> <system_conllu>
 
 ARGS:
     <gold_conllu>           Path to the gold reference CoNLL-U file
@@ -28,7 +28,7 @@ OPTIONS:
     -h, --help              Print help information and exit
 ";
 
-/// Validated options for `udpipe evaluate`.
+/// Validated options for `udpipe-resf evaluate`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EvaluateOptions {
@@ -42,7 +42,7 @@ pub struct EvaluateOptions {
     pub no_single_root: bool,
 }
 
-/// Parses CLI arguments for `udpipe evaluate`.
+/// Parses CLI arguments for `udpipe-resf evaluate`.
 pub fn parse_evaluate_args(args: &[String]) -> CliResult<ParsedAction<EvaluateOptions>> {
     let mut counts = false;
     let mut no_single_root = false;
@@ -64,7 +64,7 @@ pub fn parse_evaluate_args(args: &[String]) -> CliResult<ParsedAction<EvaluateOp
                 }
                 other => {
                     return Err(CliError::usage(format!(
-                        "unknown flag '{other}' for 'udpipe evaluate'"
+                        "unknown flag '{other}' for 'udpipe-resf evaluate'"
                     )));
                 }
             },
@@ -73,7 +73,7 @@ pub fn parse_evaluate_args(args: &[String]) -> CliResult<ParsedAction<EvaluateOp
 
     if positionals.len() != 2 {
         return Err(CliError::usage(format!(
-            "'udpipe evaluate' requires exactly 2 arguments (<gold_conllu> <system_conllu>), got {}",
+            "'udpipe-resf evaluate' requires exactly 2 arguments (<gold_conllu> <system_conllu>), got {}",
             positionals.len()
         )));
     }
@@ -98,7 +98,7 @@ pub fn parse_evaluate_args(args: &[String]) -> CliResult<ParsedAction<EvaluateOp
     }))
 }
 
-/// Executes `udpipe evaluate`.
+/// Executes `udpipe-resf evaluate`.
 pub fn execute_evaluate(args: &[String]) -> CliResult<()> {
     let opts = match parse_evaluate_args(args)? {
         ParsedAction::Help => {

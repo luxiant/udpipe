@@ -11,9 +11,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use udpipe_infra::unicode::validate_utf8;
-use udpipe_infra::{UdpipeError, UdpipeResult};
-use udpipe_neural::Tensor;
+use udpipe_resf_infra::unicode::validate_utf8;
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_neural::Tensor;
 
 use super::ConvertLimits;
 

@@ -1,7 +1,7 @@
 //! UDPipe 2 multi-task neural `f32` inference network (`Udpipe2Network`).
 //!
 //! Combines the `neural-1` primitives (`tensor`, `ops`, `rnn`, `mst`,
-//! `wembedding`) with `morpho` post-processing disambiguation and `udpipe-core`
+//! `wembedding`) with `morpho` post-processing disambiguation and `udpipe-resf-core`
 //! sentence/dataset/lemma contracts to execute `udpipe2.py`'s canonical
 //! shared-encoder multi-task inference graph in pure safe Rust.
 
@@ -15,12 +15,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use udpipe_core::{
+use udpipe_resf_core::{
     AnnotationTasks, DEFAULT_MAX_FORM_LENGTH, DatasetMappings, FactorKind, PAD_ID, ROOT_ID,
     Sentence, Vocabulary, apply_lemma_rule,
 };
-use udpipe_infra::json::Udpipe2Manifest;
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::json::Udpipe2Manifest;
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use crate::morpho::{MorphoDictionary, disambiguate_token};
 use crate::mst::{MstOptions, RootConstraint, chu_liu_edmonds_with_options};
@@ -2142,7 +2142,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::morpho::{InMemoryMorphoDictionary, MorphoAnalysis};
     use crate::wembedding::{NoneProvider, PrecomputedProvider};
-    use udpipe_core::{FactorMapping, generate_lemma_rule};
+    use udpipe_resf_core::{FactorMapping, generate_lemma_rule};
 
     fn assert_send_sync<T: Send + Sync>() {}
 

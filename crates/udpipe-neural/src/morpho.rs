@@ -17,8 +17,8 @@ use std::fs;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use udpipe_core::{Vocabulary, generate_lemma_rule};
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_core::{Vocabulary, generate_lemma_rule};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use crate::tensor::{Tensor, validate_slice_finite};
 

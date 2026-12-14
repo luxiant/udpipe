@@ -11,7 +11,7 @@
 // DD:F-2 — Keep candle_core types and errors strictly crate-private behind UdpipeError.
 
 use candle_core::{Device, Tensor};
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 /// Execution device selector for training workloads.
 ///
@@ -33,13 +33,13 @@ pub enum TrainDevice {
 }
 
 impl TrainDevice {
-    /// Returns `true` if `udpipe-train` was compiled with the `cuda` feature enabled.
+    /// Returns `true` if `udpipe-resf-train` was compiled with the `cuda` feature enabled.
     #[must_use]
     pub const fn is_cuda_compiled() -> bool {
         cfg!(feature = "cuda")
     }
 
-    /// Returns `true` if `udpipe-train` was compiled with the `metal` feature enabled.
+    /// Returns `true` if `udpipe-resf-train` was compiled with the `metal` feature enabled.
     #[must_use]
     pub const fn is_metal_compiled() -> bool {
         cfg!(feature = "metal")
@@ -81,7 +81,7 @@ impl TrainDevice {
             Self::Cuda(id) => {
                 if !candle_core::utils::cuda_is_available() {
                     return Err(UdpipeError::Config(format!(
-                        "CUDA device {id} requested, but udpipe-train was compiled without the 'cuda' feature"
+                        "CUDA device {id} requested, but udpipe-resf-train was compiled without the 'cuda' feature"
                     )));
                 }
                 Device::new_cuda(id).map_err(|err| {
@@ -91,7 +91,7 @@ impl TrainDevice {
             Self::Metal(id) => {
                 if !candle_core::utils::metal_is_available() {
                     return Err(UdpipeError::Config(format!(
-                        "Metal device {id} requested, but udpipe-train was compiled without the 'metal' feature"
+                        "Metal device {id} requested, but udpipe-resf-train was compiled without the 'metal' feature"
                     )));
                 }
                 Device::new_metal(id).map_err(|err| {

@@ -10,8 +10,8 @@
 
 use std::collections::BTreeMap;
 
-use udpipe_infra::unicode::validate_utf8;
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::unicode::validate_utf8;
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 const GZIP_ID1: u8 = 0x1F;
 const GZIP_ID2: u8 = 0x8B;

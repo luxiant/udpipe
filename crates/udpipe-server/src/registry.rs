@@ -1,6 +1,6 @@
-//! Deterministic multithreaded model registry (`ModelRegistry`) for `udpipe-server`.
+//! Deterministic multithreaded model registry (`ModelRegistry`) for `udpipe-resf-server`.
 //!
-//! Manages multiple [`udpipe::Model`] instances keyed by canonical model IDs,
+//! Manages multiple [`udpipe_resf::Model`] instances keyed by canonical model IDs,
 //! explicit aliases, and first-registered hyphen-delimited prefixes in
 //! deterministic [`BTreeMap`] order for lock-free read-only sharing across
 //! worker threads via [`Arc`].
@@ -16,7 +16,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use udpipe::{
+use udpipe_resf::{
     AnnotationTasks, Model, ModelBackend, ModelLimits, MorphoDictionary, PredictOptions,
     TokenizerModel, Udpipe2Bundle, Udpipe2Model, UdpipeError, UdpipeResult, WEmbeddingProvider,
 };
@@ -602,8 +602,10 @@ fn register_hyphen_prefixes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use udpipe::infra::container::{MultiwordSplitterSection, TokenizerSection, UdpipeContainer};
-    use udpipe::{MultiwordSplitter, TokenizerModel};
+    use udpipe_resf::infra::container::{
+        MultiwordSplitterSection, TokenizerSection, UdpipeContainer,
+    };
+    use udpipe_resf::{MultiwordSplitter, TokenizerModel};
 
     fn assert_send_sync<T: Send + Sync>() {}
 

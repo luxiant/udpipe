@@ -12,7 +12,7 @@ use std::io::Write;
 
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
-use udpipe_infra::{NamedValues, UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{NamedValues, UdpipeError, UdpipeResult};
 
 use crate::sentence::{Sentence, TokenMisc};
 

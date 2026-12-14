@@ -1,18 +1,18 @@
 //! Loopback REST server (`UdpipeServer`) and client (`UdpipeClient`) example.
 //!
-//! Run with: `cargo run -p udpipe-server --example rest_server_client`
+//! Run with: `cargo run -p udpipe-resf-server --example rest_server_client`
 
 // DD:DQ-82 — Provide runnable loopback UdpipeServer and UdpipeClient example without changing udpipe-server/src.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use udpipe::infra::container::{
+use udpipe_resf::infra::container::{
     MULTIWORD_SPLITTER_VERSION_MAX, MultiwordSplitterSection, TokenizerSection, UDPIPE_VERSION_MAX,
     UdpipeContainer,
 };
-use udpipe::{Model, MultiwordSplitter, UdpipeResult};
-use udpipe_server::{
+use udpipe_resf::{Model, MultiwordSplitter, UdpipeResult};
+use udpipe_resf_server::{
     ClientConfig, ModelRegistry, ModelSpec, ProcessRequest, RequestEncoding, ServerConfig,
     UdpipeClient, UdpipeServer,
 };

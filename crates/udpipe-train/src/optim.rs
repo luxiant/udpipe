@@ -12,7 +12,7 @@
 
 use candle_core::backprop::GradStore;
 use candle_core::{Tensor, Var};
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use crate::device::map_candle_err;
 

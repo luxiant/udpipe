@@ -1,6 +1,6 @@
-//! Implementation of the `udpipe serve` REST server subcommand.
+//! Implementation of the `udpipe-resf serve` REST server subcommand.
 //!
-//! Reuses exclusively the public API of `udpipe_server` and `udpipe` without
+//! Reuses exclusively the public API of `udpipe_resf_server` and `udpipe-resf` without
 //! modifying `crates/udpipe-server/src/`.
 
 // DD:DQ-74 — Reuse ModelRegistryBuilder, ServerConfig, ServerLimits, and UdpipeServer from udpipe_server.
@@ -15,8 +15,8 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
-use udpipe::{HttpWEmbeddingConfig, HttpWEmbeddingProvider, Model};
-use udpipe_server::{
+use udpipe_resf::{HttpWEmbeddingConfig, HttpWEmbeddingProvider, Model};
+use udpipe_resf_server::{
     DEFAULT_MAX_BODY_BYTES, DEFAULT_MAX_HEADER_BYTES, DEFAULT_MAX_QUEUED_CONNECTIONS,
     DEFAULT_MAX_SENTENCE_WORDS, DEFAULT_TIMEOUT_MS, DEFAULT_WORKER_THREADS, ModelRegistry,
     ModelSource, ModelSpec, ServerConfig, ServerLimits, UdpipeServer,
@@ -27,12 +27,12 @@ use crate::args::{
     parse_u64, parse_usize,
 };
 
-/// Help text printed by `udpipe serve --help`.
+/// Help text printed by `udpipe-resf serve --help`.
 pub const SERVE_HELP: &str = "\
-udpipe serve - Launch the cross-platform multithreaded UDPipe HTTP/1.1 REST server
+udpipe-resf serve - Launch the cross-platform multithreaded UDPipe HTTP/1.1 REST server
 
 USAGE:
-    udpipe serve --model <ids>=<path>[|<ack>]... [OPTIONS]
+    udpipe-resf serve --model <ids>=<path>[|<ack>]... [OPTIONS]
 
 OPTIONS:
     --bind <addr>                  TCP bind address (default: 127.0.0.1:8080)
@@ -63,7 +63,7 @@ pub struct ServeModelArg {
     pub acknowledgements: Vec<String>,
 }
 
-/// Validated options for `udpipe serve`.
+/// Validated options for `udpipe-resf serve`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServeOptions {
@@ -89,7 +89,7 @@ pub struct ServeOptions {
     pub wembedding_server: Option<String>,
 }
 
-/// Parses CLI arguments for `udpipe serve`.
+/// Parses CLI arguments for `udpipe-resf serve`.
 pub fn parse_serve_args(args: &[String]) -> CliResult<ParsedAction<ServeOptions>> {
     let mut bind_addr = "127.0.0.1:8080".to_string();
     let mut threads = DEFAULT_WORKER_THREADS;
@@ -107,7 +107,7 @@ pub fn parse_serve_args(args: &[String]) -> CliResult<ParsedAction<ServeOptions>
         match item {
             ArgItem::Positional(pos) => {
                 return Err(CliError::usage(format!(
-                    "unexpected positional argument '{pos}' for 'udpipe serve' (positional tuples are not accepted; use explicit flags such as --bind and --model <ids>=<path>[|<ack>])"
+                    "unexpected positional argument '{pos}' for 'udpipe-resf serve' (positional tuples are not accepted; use explicit flags such as --bind and --model <ids>=<path>[|<ack>])"
                 )));
             }
             ArgItem::Flag { name, inline_value } => match name {
@@ -163,7 +163,7 @@ pub fn parse_serve_args(args: &[String]) -> CliResult<ParsedAction<ServeOptions>
                 }
                 other => {
                     return Err(CliError::usage(format!(
-                        "unknown flag '{other}' for 'udpipe serve'"
+                        "unknown flag '{other}' for 'udpipe-resf serve'"
                     )));
                 }
             },
@@ -172,7 +172,7 @@ pub fn parse_serve_args(args: &[String]) -> CliResult<ParsedAction<ServeOptions>
 
     if models.is_empty() {
         return Err(CliError::usage(
-            "at least one --model <ids>=<path>[|<ack>] specification is required for 'udpipe serve'",
+            "at least one --model <ids>=<path>[|<ack>] specification is required for 'udpipe-resf serve'",
         ));
     }
 
@@ -230,7 +230,7 @@ fn parse_model_arg(spec: &str) -> CliResult<ServeModelArg> {
     })
 }
 
-/// Executes `udpipe serve`, printing the bound address to stderr and serving in the foreground.
+/// Executes `udpipe-resf serve`, printing the bound address to stderr and serving in the foreground.
 pub fn execute_serve(args: &[String]) -> CliResult<()> {
     let opts = match parse_serve_args(args)? {
         ParsedAction::Help => {

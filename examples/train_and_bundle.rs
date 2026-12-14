@@ -5,12 +5,12 @@
 
 // DD:DQ-82 — Provide runnable train_and_bundle example gated behind required-features = ["train"].
 
-use udpipe::train::{
+use udpipe_resf::train::{
     ConsistentFeatsMode, EarlyStoppingConfig, FullTrainConfig, GruTokenizerTrainerConfig,
     MultiwordSplitterTrainerConfig, TokenizerTrainPlan, TrainDevice, Udpipe2TrainerConfig,
     train_and_package_bundle,
 };
-use udpipe::{
+use udpipe_resf::{
     Evaluator, Model, NoneProvider, Pipeline, Sentence, TokenMisc, Udpipe2Manifest, UdpipeResult,
 };
 

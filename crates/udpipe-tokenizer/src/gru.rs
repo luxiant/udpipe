@@ -14,12 +14,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use udpipe_core::{InputFormat, Tokenizer};
-use udpipe_infra::container::{
+use udpipe_resf_core::{InputFormat, Tokenizer};
+use udpipe_resf_infra::container::{
     GRU_TOKENIZER_VERSION_MAX, GRU_TOKENIZER_VERSION_MIN, TokenizerSection,
 };
-use udpipe_infra::unicode::{CategoryMask, normalize_nfkd};
-use udpipe_infra::{BinaryDecoder, BinaryEncoder, UdpipeError, UdpipeResult};
+use udpipe_resf_infra::unicode::{CategoryMask, normalize_nfkd};
+use udpipe_resf_infra::{BinaryDecoder, BinaryEncoder, UdpipeError, UdpipeResult};
 
 use crate::raw::{
     CharInfo, RawTokenizer, TokenSpan, build_char_table, emergency_sentence_split,
@@ -523,7 +523,7 @@ impl GruNetworkData {
 /// Pure-Rust bidirectional GRU neural tokenizer (`morphodita::gru_tokenizer`).
 ///
 /// Thread-safe (`Send + Sync`), self-contained with zero external ML crates, and
-/// implements [`udpipe_core::Tokenizer`].
+/// implements [`udpipe_resf_core::Tokenizer`].
 #[non_exhaustive]
 #[derive(Debug, Clone)]
 pub struct GruTokenizer {

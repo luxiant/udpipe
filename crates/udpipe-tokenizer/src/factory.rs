@@ -1,20 +1,20 @@
 //! Unified `InputFormat` factories supporting `generic_tokenizer` alongside Layer 2 formats.
 //!
 //! Resolves `generic_tokenizer` and `generic_tokenizer=<opts>` via [`crate::GenericTokenizer`]
-//! and delegates `conllu`, `horizontal`, and `vertical` to [`udpipe_core::new_input_format`].
+//! and delegates `conllu`, `horizontal`, and `vertical` to [`udpipe_resf_core::new_input_format`].
 
 // DD:DQ-31 — Provide unified new_input_format and new_generic_tokenizer factories in udpipe-tokenizer.
 // DD:F-1 — Reject unknown format names and unknown options explicitly via UdpipeError::InvalidOption.
 
-use udpipe_core::{InputFormat, Tokenizer};
-use udpipe_infra::UdpipeResult;
+use udpipe_resf_core::{InputFormat, Tokenizer};
+use udpipe_resf_infra::UdpipeResult;
 
 use crate::generic::GenericTokenizer;
 
 /// Creates a streaming [`InputFormat`] backed by [`GenericTokenizer`] with `options`.
 ///
 /// Accepts `normalized_spaces`, `presegmented`, and `ranges`; unknown options return
-/// [`udpipe_infra::UdpipeError::InvalidOption`].
+/// [`udpipe_resf_infra::UdpipeError::InvalidOption`].
 pub fn new_generic_tokenizer(options: &str) -> UdpipeResult<Box<dyn InputFormat>> {
     GenericTokenizer::new().new_tokenizer(options)
 }
@@ -32,14 +32,14 @@ pub fn new_input_format(name: &str) -> UdpipeResult<Box<dyn InputFormat>> {
     if format_name == "generic_tokenizer" {
         new_generic_tokenizer(options)
     } else {
-        udpipe_core::new_input_format(name)
+        udpipe_resf_core::new_input_format(name)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use udpipe_infra::UdpipeError;
+    use udpipe_resf_infra::UdpipeError;
 
     #[test]
     fn routes_generic_tokenizer_and_delegates_core_formats() {

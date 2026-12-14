@@ -13,15 +13,15 @@
 
 use std::collections::BTreeMap;
 
-use udpipe_core::{MultiwordToken, Sentence};
-use udpipe_infra::container::{
+use udpipe_resf_core::{MultiwordToken, Sentence};
+use udpipe_resf_infra::container::{
     MULTIWORD_SPLITTER_VERSION_MAX, MULTIWORD_SPLITTER_VERSION_MIN, MultiwordSplitterSection,
 };
-use udpipe_infra::unicode::{
+use udpipe_resf_infra::unicode::{
     CategoryMask, category_mask, to_lowercase, to_lowercase_char, to_uppercase, to_uppercase_char,
     validate_utf8,
 };
-use udpipe_infra::{BinaryDecoder, BinaryEncoder, UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{BinaryDecoder, BinaryEncoder, UdpipeError, UdpipeResult};
 
 use crate::raw::MultiwordExpander;
 
@@ -34,7 +34,7 @@ enum TokenCasing {
     Other,
 }
 
-/// Pure-Rust deterministic multiword token splitter (`udpipe::multiword_splitter`).
+/// Pure-Rust deterministic multiword token splitter (`udpipe_resf::multiword_splitter`).
 ///
 /// Decodes `.udpipe` `MultiwordSplitterSection` payloads (versions `1..=2`) and
 /// implements [`MultiwordExpander`] (`Send + Sync`).

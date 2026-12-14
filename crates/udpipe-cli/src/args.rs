@@ -8,7 +8,7 @@
 use std::fmt;
 use std::process::ExitCode;
 
-use udpipe::UdpipeError;
+use udpipe_resf::UdpipeError;
 
 /// Exit code returned on successful execution (`0`).
 pub const EXIT_SUCCESS: u8 = 0;
@@ -68,7 +68,7 @@ impl From<UdpipeError> for CliError {
     }
 }
 
-/// Result alias used across `udpipe-cli` command handlers.
+/// Result alias used across `udpipe-resf-cli` command handlers.
 pub type CliResult<T> = Result<T, CliError>;
 
 /// Parsed action returned by any subcommand argument parser.

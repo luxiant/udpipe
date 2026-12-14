@@ -1,11 +1,12 @@
-//! Standalone `udpipe-server` binary with a zero-dependency explicit-flag CLI parser.
+//! Standalone `udpipe-resf-server` binary with a zero-dependency explicit-flag CLI parser.
 //!
-//! Launches a cross-platform multithreaded [`udpipe_server::UdpipeServer`] from
+//! Launches a cross-platform multithreaded [`udpipe_resf_server::UdpipeServer`] from
 //! explicit CLI flags without accepting legacy positional argument tuples.
 
 // DD:DQ-73 — Enforce deny(unsafe_code) and zero new external crates in standalone udpipe-server binary.
 // DD:DQ-76 — Implement thin standalone udpipe-server binary with explicit-flag parser and unit tests.
 // DD:DQ-78 — Adopt canonical explicit flags (--bind, --threads, --default-model, --model, limits, --wembedding-server) and reject legacy positional tuples.
+// DD:DQ-85 — Rename standalone REST server package and binary to udpipe-resf-server.
 // DD:F-1 — Reject positional argument tuples, unknown flags, and malformed model specs explicitly.
 
 #![deny(unsafe_code)]
@@ -18,20 +19,20 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
-use udpipe::{HttpWEmbeddingConfig, HttpWEmbeddingProvider, Model, UdpipeError, UdpipeResult};
-use udpipe_server::{
+use udpipe_resf::{HttpWEmbeddingConfig, HttpWEmbeddingProvider, Model, UdpipeError, UdpipeResult};
+use udpipe_resf_server::{
     DEFAULT_MAX_BODY_BYTES, DEFAULT_MAX_HEADER_BYTES, DEFAULT_MAX_QUEUED_CONNECTIONS,
     DEFAULT_MAX_SENTENCE_WORDS, DEFAULT_TIMEOUT_MS, DEFAULT_WORKER_THREADS, ModelRegistry,
     ModelSpec, ServerConfig, ServerLimits, UdpipeServer,
 };
 
-const VERSION_LINE: &str = concat!("udpipe-server ", env!("CARGO_PKG_VERSION"));
+const VERSION_LINE: &str = concat!("udpipe-resf-server ", env!("CARGO_PKG_VERSION"));
 
 const HELP_TEXT: &str = "\
-udpipe-server - Cross-platform multithreaded UDPipe HTTP/1.1 REST server
+udpipe-resf-server - Cross-platform multithreaded UDPipe HTTP/1.1 REST server
 
 USAGE:
-    udpipe-server --model <ids>=<path>[|<ack>]... [OPTIONS]
+    udpipe-resf-server --model <ids>=<path>[|<ack>]... [OPTIONS]
 
 OPTIONS:
     --bind <addr>                  TCP bind address (default: 127.0.0.1:8080)
@@ -83,7 +84,7 @@ fn main() -> ExitCode {
     let action = match parse_cli_args(&args) {
         Ok(action) => action,
         Err(err) => {
-            eprintln!("error: {err}\n\nRun 'udpipe-server --help' for usage.");
+            eprintln!("error: {err}\n\nRun 'udpipe-resf-server --help' for usage.");
             return ExitCode::from(2);
         }
     };
@@ -319,7 +320,7 @@ fn run_server(opts: CliOptions) -> UdpipeResult<()> {
 
         if let Some(wemb_url) = &opts.wembedding_server
             && let Some(u2) = match &spec.source {
-                udpipe_server::ModelSource::Loaded(model) => model.as_udpipe2(),
+                udpipe_resf_server::ModelSource::Loaded(model) => model.as_udpipe2(),
                 _ => None,
             }
             && !u2.manifest().wembedding_model.is_empty()
@@ -357,7 +358,7 @@ fn run_server(opts: CliOptions) -> UdpipeResult<()> {
     let server = UdpipeServer::bind(config, Arc::clone(&registry))?;
     let local_addr = server.local_addr();
     eprintln!(
-        "udpipe-server listening on http://{local_addr} (models={}, default='{}', threads={})",
+        "udpipe-resf-server listening on http://{local_addr} (models={}, default='{}', threads={})",
         registry.len(),
         registry.default_model_id(),
         opts.threads

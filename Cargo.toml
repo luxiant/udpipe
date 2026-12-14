@@ -9,12 +9,12 @@ license = "MPL-2.0"
 rust-version = "1.85"
 
 [workspace.dependencies]
-udpipe-infra = { path = "crates/udpipe-infra" }
-udpipe-core = { path = "crates/udpipe-core" }
-udpipe-tokenizer = { path = "crates/udpipe-tokenizer" }
-udpipe-neural = { path = "crates/udpipe-neural" }
-udpipe-train = { path = "crates/udpipe-train" }
-udpipe-server = { path = "crates/udpipe-server" }
+udpipe-resf-infra = { path = "crates/udpipe-infra" }
+udpipe-resf-core = { path = "crates/udpipe-core" }
+udpipe-resf-tokenizer = { path = "crates/udpipe-tokenizer" }
+udpipe-resf-neural = { path = "crates/udpipe-neural" }
+udpipe-resf-train = { path = "crates/udpipe-train" }
+udpipe-resf-server = { path = "crates/udpipe-server" }
 candle-core = { version = "0.11", default-features = false }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
@@ -31,25 +31,28 @@ unused_must_use = "deny"
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
 [package]
-name = "udpipe"
+name = "udpipe-resf"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-udpipe-infra.workspace = true
-udpipe-core.workspace = true
-udpipe-tokenizer.workspace = true
-udpipe-neural.workspace = true
-udpipe-train = { workspace = true, optional = true }
+udpipe-resf-infra.workspace = true
+udpipe-resf-core.workspace = true
+udpipe-resf-tokenizer.workspace = true
+udpipe-resf-neural.workspace = true
+udpipe-resf-train = { workspace = true, optional = true }
 
 [features]
 default = []
-train = ["dep:udpipe-train"]
-train-cuda = ["train", "udpipe-train/cuda"]
-train-metal = ["train", "udpipe-train/metal"]
+train = ["dep:udpipe-resf-train"]
+train-cuda = ["train", "udpipe-resf-train/cuda"]
+train-metal = ["train", "udpipe-resf-train/metal"]
 
 [lints]
 workspace = true

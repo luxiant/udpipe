@@ -987,5 +987,62 @@
       "udpipe-cli",
       "udpipe"
     ]
+  },
+  {
+    "id": "DQ-85",
+    "title": "8개 공개 크레이트 udpipe-resf 일괄 개명, 디렉토리 경로 유지 및 바이너리명 통일 계약",
+    "phase": "release-1",
+    "status": "확정",
+    "summary": "crates.io 1.0.0 정식 공개를 위해 공개 대상 8개 크레이트의 패키지명과 라이브러리명을 udpipe-resf 접두사로 일괄 통일한다(udpipe-resf/udpipe_resf, udpipe-resf-infra/udpipe_resf_infra, udpipe-resf-core/udpipe_resf_core, udpipe-resf-tokenizer/udpipe_resf_tokenizer, udpipe-resf-neural/udpipe_resf_neural, udpipe-resf-train/udpipe_resf_train, udpipe-resf-server/udpipe_resf_server, udpipe-resf-cli/udpipe_resf_cli). 비배포 거버넌스 도구 xtask와 기존 crates/udpipe-* 디렉토리 경로는 그대로 유지하며, 실행 바이너리명은 통합 CLI를 udpipe-resf(cargo doc 출력 경로 충돌 방지를 위한 doc = false 유지), 단독 서버를 udpipe-resf-server로 통일한다. 개명 착수 전 STOP-0에서 8개 크레이트명 전체의 crates.io 미등록 상태를 실측 확인하고, 기존 원장 DQ-1~DQ-84의 과거 기록은 소급 수정하지 않는다.",
+    "rationale": "crates.io 공개 배포 시 단일 네임스페이스 일관성과 패키지명·라이브러리명·바이너리명 일치를 확보하면서도 디렉토리 이동에 따른 Git 이력 단절을 방지하기 위함이다.",
+    "affected_crates": [
+      "udpipe-resf",
+      "udpipe-resf-infra",
+      "udpipe-resf-core",
+      "udpipe-resf-tokenizer",
+      "udpipe-resf-neural",
+      "udpipe-resf-train",
+      "udpipe-resf-server",
+      "udpipe-resf-cli",
+      "xtask"
+    ]
+  },
+  {
+    "id": "DQ-86",
+    "title": "wembedding.rs 모의 서버 테스트 타이밍 플레이크 결정론적 안정화 계약",
+    "phase": "release-1",
+    "status": "확정",
+    "summary": "service-2 릴리스 테스트에서 1회 관측된 crates/udpipe-neural/src/wembedding.rs 모의 HTTP 서버 테스트의 일시적 타이밍 실패 원인을 STOP-0에서 줄 단위로 실측한다. 프로덕션 HttpWEmbeddingProvider의 오류 처리와 타임아웃 계약은 훼손하지 않으면서 테스트용 루프백 모의 서버의 연결 수락·요청 읽기·응답 쓰기·스레드 종료 동기화 및 테스트 타임아웃 여유를 결정론적으로 보강하고, 수정 후 디버그와 --release 프로필에서 각각 20회 연속 실행하여 실패 0건을 검증한다.",
+    "rationale": "1.0.0 배포 전 릴리스 테스트의 비결정적 타이밍 실패 가능성을 제거하여 불변식 F-1의 결정론을 테스트 스위트까지 관철하기 위함이다.",
+    "affected_crates": [
+      "udpipe-resf-neural"
+    ]
+  },
+  {
+    "id": "DQ-87",
+    "title": "[workspace.lints.rustdoc] 도입 및 xtask 문서·doctest·이중 트리 격리 CI 보강 계약",
+    "phase": "release-1",
+    "status": "확정",
+    "summary": "루트 Cargo.toml에 [workspace.lints.rustdoc] 절과 broken_intra_doc_links = \"deny\"를 추가하여 전 워크스페이스 멤버가 [lints] workspace = true로 상속하도록 한다. xtask/src/main.rs의 CI 파이프라인은 기본 빌드와 --features udpipe-resf/train,udpipe-resf-cli/train 빌드 양쪽 모두에 대해 RUSTDOCFLAGS=\"-D warnings\"를 적용한 cargo doc --workspace --no-deps와 cargo test --doc --workspace를 강제하고, 기본 의존성 트리 격리 검사를 개명된 패키지명에 맞추어 ① udpipe-resf(udpipe-resf-train, candle-core, udpipe-resf-server, udpipe-resf-cli 각 0건)와 ② udpipe-resf-cli(udpipe-resf-train, candle-core 각 0건)로 갱신한다.",
+    "rationale": "깨진 인트라독 링크와 문서 경고 및 doctest 회귀를 차단하고 개명 이후에도 기본 추론 크레이트와 기본 CLI의 이중 의존성 트리 격리를 CI에서 기계적으로 보증하기 위함이다.",
+    "affected_crates": [
+      "udpipe-resf",
+      "udpipe-resf-cli",
+      "xtask"
+    ]
+  },
+  {
+    "id": "DQ-88",
+    "title": "LINDAT/CLARIAH-CZ 공식 UDPipe 1·2 배포 모델 대상 /tmp/udpipe_release1_smoke 실전 스모크 테스트 계약",
+    "phase": "release-1",
+    "status": "확정",
+    "summary": "로컬 가용 메모리(약 2.4 GiB) 범위에서 수용 가능한 LINDAT/CLARIAH-CZ 공식 소규모 UDPipe 2 모델 아카이브(1순위: 약 146 MB Hičkok 체코어 UDPipe 2 모델, 내부 .udpipe 포맷 *.tokenizer 포함)를 /tmp/udpipe_release1_smoke에 임시 다운로드하여 릴리스 빌드 통합 CLI(udpipe-resf, --features train)로 3단계 실전 스모크 테스트를 수행한다: ① 동봉된 공식 *.tokenizer 직접 적재 및 run --tokenize, ② convert를 통한 UDPipe Native Bundle v1 오프라인 변환 및 ConvertReport·소요 시간·메모리 실측, ③ 변환 번들 기반 run --tokenize --tag --parse(모델이 wembedding을 요구하면 실측 차원의 유한 합성 .npz 주입) 및 evaluate 형식 무결성 확인. 실전 모델에서만 드러나는 미허용 mappings.pickle 옵코드·TF 변수명 누락·한도 초과 등 결함이 발견되면 추측 수정 없이 정지점 보고로 사후 판정을 요청하며, 검증 직후 /tmp/udpipe_release1_smoke를 전량 삭제해 리포지토리에 모델 파일이나 임시 스크립트를 남기지 않는다.",
+    "rationale": "합성 모델 중심이던 기존 종단간 검증을 넘어 실제 공식 배포 UDPipe 1·2 아티팩트와의 호환성·메모리 한도·예외 경계를 1.0.0 동결 전에 실측 확인하기 위함이다.",
+    "affected_crates": [
+      "udpipe-resf-tokenizer",
+      "udpipe-resf-neural",
+      "udpipe-resf-train",
+      "udpipe-resf-cli"
+    ]
   }
 ]

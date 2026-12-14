@@ -8,7 +8,7 @@
 // DD:DQ-57 — Implement Constant, StepDecay, PiecewiseConstant, LinearDecay, CosineDecay, and ExponentialDecay schedules.
 // DD:F-1 — Reject invalid schedule parameters and zero denominators explicitly.
 
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 /// Learning-rate schedule evaluated by 0-based epoch or step index.
 #[non_exhaustive]

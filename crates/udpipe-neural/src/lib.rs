@@ -1,7 +1,7 @@
 //! Pure safe Rust `f32` neural inference primitives for UDPipe 2.
 //!
 //! This crate forms layer 4 of the unidirectional workspace hierarchy
-//! (`udpipe-infra -> udpipe-core -> udpipe-tokenizer -> udpipe-neural`) and
+//! (`udpipe-resf-infra -> udpipe-resf-core -> udpipe-resf-tokenizer -> udpipe-resf-neural`) and
 //! provides tensor operations, TensorFlow `compat.v1`-compatible RNN kernels,
 //! Chu-Liu-Edmonds MST decoding, and contextual word embedding provider
 //! boundaries without external ML frameworks.

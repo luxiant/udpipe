@@ -105,7 +105,7 @@ pub enum TokenizerSection {
     Gru {
         /// GRU tokenizer payload version (`1..=2`).
         version: u8,
-        /// Decompressed `binary_decoder` payload for `udpipe-tokenizer`.
+        /// Decompressed `binary_decoder` payload for `udpipe-resf-tokenizer`.
         payload: Vec<u8>,
     },
 }

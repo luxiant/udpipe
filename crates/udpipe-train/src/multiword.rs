@@ -10,11 +10,13 @@
 
 use std::collections::BTreeMap;
 
-use udpipe_core::Sentence;
-use udpipe_infra::container::{MULTIWORD_SPLITTER_VERSION_MAX, MULTIWORD_SPLITTER_VERSION_MIN};
-use udpipe_infra::unicode::to_lowercase;
-use udpipe_infra::{UdpipeError, UdpipeResult};
-use udpipe_tokenizer::MultiwordSplitter;
+use udpipe_resf_core::Sentence;
+use udpipe_resf_infra::container::{
+    MULTIWORD_SPLITTER_VERSION_MAX, MULTIWORD_SPLITTER_VERSION_MIN,
+};
+use udpipe_resf_infra::unicode::to_lowercase;
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_tokenizer::MultiwordSplitter;
 
 /// Default negative occurrence penalty applied when pruning suffix rules (`10`).
 pub const DEFAULT_SUFFIX_NEGATIVE_PENALTY: usize = 10;
@@ -286,8 +288,8 @@ fn common_utf8_prefix_len(a: &str, b: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use udpipe_core::MultiwordToken;
-    use udpipe_tokenizer::MultiwordExpander;
+    use udpipe_resf_core::MultiwordToken;
+    use udpipe_resf_tokenizer::MultiwordExpander;
 
     fn sent_with_mwt(mwt_form: &str, words: &[&str], extra_words: &[&str]) -> Sentence {
         let mut s = Sentence::new();

@@ -1,7 +1,7 @@
 //! Pure-Rust generic rule-based tokenizer (`GenericTokenizer`) and shared rule scanner.
 //!
 //! Mirrors UDPipe 1's `morphodita::generic_tokenizer` (compiled from
-//! `generic_tokenizer.rl`) using [`udpipe_infra::unicode::CategoryMask`] and
+//! `generic_tokenizer.rl`) using [`udpipe_resf_infra::unicode::CategoryMask`] and
 //! the shared internal URL/email detector with zero external regex crates or unsafe code.
 
 // DD:DQ-14 — Keep GenericTokenizer pure safe Rust with deterministic behavior.
@@ -9,10 +9,10 @@
 // DD:DQ-31 — Implement GenericTokenizer matching generic_tokenizer.rl versions 1 and 2.
 // DD:DQ-34 — Apply DEFAULT_VERSION = 2, url_email_version clamping, and strict TokenizerSection::Generic validation.
 
-use udpipe_core::{InputFormat, Tokenizer};
-use udpipe_infra::container::TokenizerSection;
-use udpipe_infra::unicode::CategoryMask;
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_core::{InputFormat, Tokenizer};
+use udpipe_resf_infra::container::TokenizerSection;
+use udpipe_resf_infra::unicode::CategoryMask;
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use crate::raw::{
     CharInfo, RawTokenizer, TokenSpan, build_char_table, emergency_sentence_split, is_eos,
@@ -23,7 +23,7 @@ use crate::wrapper::{TokenizerInputFormat, TokenizerOptions};
 
 /// Pure-Rust rule-based generic tokenizer (`morphodita::generic_tokenizer`).
 ///
-/// Stateless and thread-safe (`Send + Sync`), implementing [`udpipe_core::Tokenizer`].
+/// Stateless and thread-safe (`Send + Sync`), implementing [`udpipe_resf_core::Tokenizer`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GenericTokenizer {
     version: u8,
@@ -402,7 +402,7 @@ fn scan_whitespace(chars: &[CharInfo], n: usize, ts: usize) -> (usize, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use udpipe_infra::container::CzechTokenizerLanguage;
+    use udpipe_resf_infra::container::CzechTokenizerLanguage;
 
     #[test]
     fn tokenizes_sentences_numbers_urls_and_initials() {

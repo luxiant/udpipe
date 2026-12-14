@@ -1,28 +1,28 @@
 [package]
-name = "udpipe-cli"
+name = "udpipe-resf-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
 [lib]
-name = "udpipe_cli"
+name = "udpipe_resf_cli"
 path = "src/lib.rs"
 
 [[bin]]
-name = "udpipe"
+name = "udpipe-resf"
 path = "src/main.rs"
 doc = false
 
 [features]
 default = []
-train = ["udpipe/train"]
-train-cuda = ["train", "udpipe/train-cuda"]
-train-metal = ["train", "udpipe/train-metal"]
+train = ["udpipe-resf/train"]
+train-cuda = ["train", "udpipe-resf/train-cuda"]
+train-metal = ["train", "udpipe-resf/train-metal"]
 
 [dependencies]
-udpipe = { path = "../.." }
-udpipe-server.workspace = true
+udpipe-resf = { path = "../.." }
+udpipe-resf-server.workspace = true
 
 [lints]
 workspace = true

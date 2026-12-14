@@ -14,10 +14,10 @@
 use std::fs;
 use std::path::Path;
 
-use udpipe_core::{FactorKind, Sentence};
-use udpipe_infra::{UdpipeError, UdpipeResult};
-use udpipe_neural::{Model, ModelLimits, Udpipe2Bundle, WEmbeddingProvider};
-use udpipe_tokenizer::{MultiwordSplitter, TokenizerModel};
+use udpipe_resf_core::{FactorKind, Sentence};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_neural::{Model, ModelLimits, Udpipe2Bundle, WEmbeddingProvider};
+use udpipe_resf_tokenizer::{MultiwordSplitter, TokenizerModel};
 
 use crate::metrics::TrainObserver;
 use crate::multiword::{MultiwordSplitterTrainer, MultiwordSplitterTrainerConfig};
@@ -360,9 +360,9 @@ mod tests {
     use std::env;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use udpipe_core::{MultiwordToken, Pipeline, TokenMisc};
-    use udpipe_infra::json::Udpipe2Manifest;
-    use udpipe_neural::{ConsistentFeatsTable, NoneProvider};
+    use udpipe_resf_core::{MultiwordToken, Pipeline, TokenMisc};
+    use udpipe_resf_infra::json::Udpipe2Manifest;
+    use udpipe_resf_neural::{ConsistentFeatsTable, NoneProvider};
 
     use crate::consistent_feats::ConsistentFeatsMode;
     use crate::metrics::EarlyStoppingConfig;

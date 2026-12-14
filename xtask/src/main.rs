@@ -5,6 +5,8 @@
 // DD:DQ-77 — Extend default udpipe dependency tree isolation check to forbid udpipe-server.
 // DD:DQ-79 — Isolate default udpipe-cli dependency tree from udpipe-train and candle-core.
 // DD:DQ-83 — Extend 8-stage CI to udpipe/train,udpipe-cli/train and dual default tree isolation checks.
+// DD:DQ-85 — Update xtask CI feature flags and dependency tree checks to the udpipe-resf namespace.
+// DD:DQ-87 — Expand cargo xtask ci to 10 stages with explicit default/train doctest runs, RUSTDOCFLAGS=-D warnings, and dual udpipe-resf/udpipe-resf-cli tree isolation.
 #![deny(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -221,12 +223,12 @@ fn run_ci(root: &Path) -> ExitCode {
 
     let steps: &[CiStep] = &[
         CiStep {
-            label: "1/8 cargo fmt",
+            label: "1/10 cargo fmt",
             args: &["fmt", "--all", "--", "--check"],
             envs: &[],
         },
         CiStep {
-            label: "2/8 cargo clippy (default)",
+            label: "2/10 cargo clippy (default)",
             args: &[
                 "clippy",
                 "--workspace",
@@ -238,13 +240,13 @@ fn run_ci(root: &Path) -> ExitCode {
             envs: &[],
         },
         CiStep {
-            label: "3/8 cargo clippy (udpipe/train,udpipe-cli/train)",
+            label: "3/10 cargo clippy (udpipe-resf/train,udpipe-resf-cli/train)",
             args: &[
                 "clippy",
                 "--workspace",
                 "--all-targets",
                 "--features",
-                "udpipe/train,udpipe-cli/train",
+                "udpipe-resf/train,udpipe-resf-cli/train",
                 "--",
                 "-D",
                 "warnings",
@@ -252,33 +254,49 @@ fn run_ci(root: &Path) -> ExitCode {
             envs: &[],
         },
         CiStep {
-            label: "4/8 cargo test (default)",
+            label: "4/10 cargo test (default)",
             args: &["test", "--workspace"],
             envs: &[],
         },
         CiStep {
-            label: "5/8 cargo test (udpipe/train,udpipe-cli/train)",
+            label: "5/10 cargo test (udpipe-resf/train,udpipe-resf-cli/train)",
             args: &[
                 "test",
                 "--workspace",
                 "--features",
-                "udpipe/train,udpipe-cli/train",
+                "udpipe-resf/train,udpipe-resf-cli/train",
             ],
             envs: &[],
         },
         CiStep {
-            label: "6/8 cargo doc (default)",
+            label: "6/10 cargo test --doc (default)",
+            args: &["test", "--doc", "--workspace"],
+            envs: &[],
+        },
+        CiStep {
+            label: "7/10 cargo test --doc (udpipe-resf/train,udpipe-resf-cli/train)",
+            args: &[
+                "test",
+                "--doc",
+                "--workspace",
+                "--features",
+                "udpipe-resf/train,udpipe-resf-cli/train",
+            ],
+            envs: &[],
+        },
+        CiStep {
+            label: "8/10 cargo doc (default)",
             args: &["doc", "--workspace", "--no-deps"],
             envs: &[("RUSTDOCFLAGS", "-D warnings")],
         },
         CiStep {
-            label: "7/8 cargo doc (udpipe/train,udpipe-cli/train)",
+            label: "9/10 cargo doc (udpipe-resf/train,udpipe-resf-cli/train)",
             args: &[
                 "doc",
                 "--workspace",
                 "--no-deps",
                 "--features",
-                "udpipe/train,udpipe-cli/train",
+                "udpipe-resf/train,udpipe-resf-cli/train",
             ],
             envs: &[("RUSTDOCFLAGS", "-D warnings")],
         },
@@ -306,7 +324,7 @@ fn run_ci(root: &Path) -> ExitCode {
     }
 
     println!(
-        "==> [8/8 check-ledger & default tree isolation] verifying docs/decisions, Rust sources, and default udpipe/udpipe-cli dependencies"
+        "==> [10/10 check-ledger & default tree isolation] verifying docs/decisions, Rust sources, and default udpipe-resf/udpipe-resf-cli dependencies"
     );
     let ledger_code = run_check_ledger(root);
     if ledger_code != ExitCode::SUCCESS {
@@ -315,7 +333,7 @@ fn run_ci(root: &Path) -> ExitCode {
 
     let tree_code = check_default_inference_tree(&cargo, root);
     if tree_code == ExitCode::SUCCESS {
-        println!("==> All 8 CI stages passed.");
+        println!("==> All 10 CI stages passed.");
     }
     tree_code
 }
@@ -324,14 +342,24 @@ fn check_default_inference_tree(cargo: &str, root: &Path) -> ExitCode {
     let udpipe_code = check_tree_forbids(
         cargo,
         root,
-        "udpipe",
-        &["udpipe-train", "candle-core", "udpipe-server", "udpipe-cli"],
+        "udpipe-resf",
+        &[
+            "udpipe-resf-train",
+            "candle-core",
+            "udpipe-resf-server",
+            "udpipe-resf-cli",
+        ],
     );
     if udpipe_code != ExitCode::SUCCESS {
         return udpipe_code;
     }
 
-    check_tree_forbids(cargo, root, "udpipe-cli", &["udpipe-train", "candle-core"])
+    check_tree_forbids(
+        cargo,
+        root,
+        "udpipe-resf-cli",
+        &["udpipe-resf-train", "candle-core"],
+    )
 }
 
 fn check_tree_forbids(
@@ -341,18 +369,18 @@ fn check_tree_forbids(
     forbidden_crates: &[&str],
 ) -> ExitCode {
     let args = ["tree", "-p", package, "--edges", "normal"];
-    println!("==> [8/8 cargo tree] {cargo} {}", args.join(" "));
+    println!("==> [10/10 cargo tree] {cargo} {}", args.join(" "));
     let output = match Command::new(cargo).current_dir(root).args(args).output() {
         Ok(out) => out,
         Err(err) => {
-            eprintln!("CI step [8/8 cargo tree -p {package}] failed to spawn: {err}");
+            eprintln!("CI step [10/10 cargo tree -p {package}] failed to spawn: {err}");
             return ExitCode::from(1);
         }
     };
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         eprintln!(
-            "CI step [8/8 cargo tree -p {package}] failed with status {}:\n{stderr}",
+            "CI step [10/10 cargo tree -p {package}] failed with status {}:\n{stderr}",
             output.status
         );
         return ExitCode::from(1);
@@ -1260,7 +1288,7 @@ mod tests {
     "status": "확정",
     "summary": "Multi-crate workspace.",
     "rationale": "Clean boundaries.",
-    "affected_crates": ["udpipe"]
+    "affected_crates": ["udpipe-resf"]
   }
 ]"#,
         )

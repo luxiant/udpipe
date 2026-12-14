@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 /// Default early-stopping patience in epochs matching UDPipe 1's GRU tokenizer trainer (`30`).
 pub const DEFAULT_EARLY_STOPPING_PATIENCE: usize = 30;

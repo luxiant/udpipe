@@ -10,9 +10,9 @@
 // DD:DQ-34 — Build lowercased/categorized suffix arrays, 6-step backoff scoring, and reject malformed MWT ranges.
 // DD:F-1 — Reject malformed multiword token ranges without panicking; deterministic suffix sort.
 
-use udpipe_core::{Sentence, TokenMisc};
-use udpipe_infra::unicode::{CategoryMask, category_mask, to_lowercase_char};
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_core::{Sentence, TokenMisc};
+use udpipe_resf_infra::unicode::{CategoryMask, category_mask, to_lowercase_char};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 #[derive(Debug, Clone, Copy)]
 enum Mode {
@@ -82,7 +82,7 @@ impl Detokenizer {
     ///
     /// Unseen tokens, empty sentences, and empty reference texts succeed with `Ok(())`
     /// while preserving default spacing (`space_after == true`). Malformed, out-of-bounds,
-    /// unsorted, or overlapping [`udpipe_core::MultiwordToken`] ranges return
+    /// unsorted, or overlapping [`udpipe_resf_core::MultiwordToken`] ranges return
     /// [`UdpipeError::Format`].
     pub fn detokenize(&self, sentence: &mut Sentence) -> UdpipeResult<()> {
         validate_multiword_tokens(sentence)?;
@@ -291,7 +291,7 @@ fn only_digits(word: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use udpipe_core::MultiwordToken;
+    use udpipe_resf_core::MultiwordToken;
 
     #[test]
     fn restores_space_after_no_for_punctuation_quotes_and_mwts() {

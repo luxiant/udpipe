@@ -1,4 +1,4 @@
-//! Implementation of the `udpipe client` REST client subcommand.
+//! Implementation of the `udpipe-resf client` REST client subcommand.
 
 // DD:DQ-76 — Reuse UdpipeClient, ClientConfig, RequestEncoding, and ProcessRequest from udpipe_server.
 // DD:DQ-80 — Implement udpipe client supporting --list-models, /process, chunked batching, and --outfile templates.
@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-use udpipe_server::{
+use udpipe_resf_server::{
     ClientConfig, DEFAULT_CLIENT_TIMEOUT_MS, DEFAULT_MAX_RESPONSE_BYTES, ProcessRequest,
     RequestEncoding, UdpipeClient,
 };
@@ -18,16 +18,16 @@ use crate::args::{
 };
 use crate::io_util::{process_with_outfile, resolve_inputs};
 
-/// Default HTTP service URL used by `udpipe client`.
+/// Default HTTP service URL used by `udpipe-resf client`.
 pub const DEFAULT_SERVICE_URL: &str = "http://127.0.0.1:8080";
 
-/// Help text printed by `udpipe client --help`.
+/// Help text printed by `udpipe-resf client --help`.
 pub const CLIENT_HELP: &str = "\
-udpipe client - Query a remote UDPipe HTTP/1.1 REST server
+udpipe-resf client - Query a remote UDPipe HTTP/1.1 REST server
 
 USAGE:
-    udpipe client --list-models [OPTIONS]
-    udpipe client [OPTIONS] [inputs...]
+    udpipe-resf client --list-models [OPTIONS]
+    udpipe-resf client [OPTIONS] [inputs...]
 
 ARGS:
     [inputs...]             Optional input files for /process (reads stdin if omitted or '-')
@@ -52,7 +52,7 @@ OPTIONS:
     -h, --help              Print help information and exit
 ";
 
-/// Validated options for `udpipe client`.
+/// Validated options for `udpipe-resf client`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClientOptions {
@@ -92,7 +92,7 @@ pub struct ClientOptions {
     pub inputs: Vec<String>,
 }
 
-/// Parses CLI arguments for `udpipe client`.
+/// Parses CLI arguments for `udpipe-resf client`.
 pub fn parse_client_args(args: &[String]) -> CliResult<ParsedAction<ClientOptions>> {
     let mut service_url = DEFAULT_SERVICE_URL.to_string();
     let mut list_models = false;
@@ -184,7 +184,7 @@ pub fn parse_client_args(args: &[String]) -> CliResult<ParsedAction<ClientOption
                 }
                 other => {
                     return Err(CliError::usage(format!(
-                        "unknown flag '{other}' for 'udpipe client'"
+                        "unknown flag '{other}' for 'udpipe-resf client'"
                     )));
                 }
             },
@@ -238,7 +238,7 @@ fn parse_encoding(raw: &str) -> CliResult<RequestEncoding> {
     }
 }
 
-/// Executes `udpipe client`.
+/// Executes `udpipe-resf client`.
 pub fn execute_client(args: &[String]) -> CliResult<()> {
     let opts = match parse_client_args(args)? {
         ParsedAction::Help => {

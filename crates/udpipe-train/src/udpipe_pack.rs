@@ -4,8 +4,8 @@
 //! [`CzechTokenizer`]) together with an optional [`MultiwordSplitter`] into a
 //! standard `.udpipe` v3 container (`"morphodita_parsito"`, `[0x7F, 0x7F]`
 //! sentinel, LZMA1-compressed Section 1 chunks, trailing `num_taggers = 0`,
-//! `has_parser = 0`) ready for immediate loading by [`udpipe_tokenizer::TokenizerModel`]
-//! and [`udpipe_neural::Model`].
+//! `has_parser = 0`) ready for immediate loading by [`udpipe_resf_tokenizer::TokenizerModel`]
+//! and [`udpipe_resf_neural::Model`].
 
 // DD:DQ-14 — Mark TokenizerPackInput #[non_exhaustive] for future tokenizer variants.
 // DD:DQ-59 — Package trained tokenizers and multiword splitters into .udpipe v3 Section 1 containers.
@@ -15,12 +15,12 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use udpipe_infra::container::{
+use udpipe_resf_infra::container::{
     CzechTokenizerLanguage, MULTIWORD_SPLITTER_VERSION_MAX, MultiwordSplitterSection,
     TokenizerSection, UDPIPE_VERSION_MAX, UdpipeContainer,
 };
-use udpipe_infra::{UdpipeError, UdpipeResult};
-use udpipe_tokenizer::{CzechTokenizer, GenericTokenizer, GruTokenizer, MultiwordSplitter};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_tokenizer::{CzechTokenizer, GenericTokenizer, GruTokenizer, MultiwordSplitter};
 
 /// Tokenizer payload to package into Section 1 of a `.udpipe` v3 binary container.
 #[non_exhaustive]
@@ -125,9 +125,9 @@ mod tests {
     use std::env;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use udpipe_core::{MultiwordToken, Pipeline, Sentence, TokenMisc};
-    use udpipe_neural::Model;
-    use udpipe_tokenizer::TokenizerModel;
+    use udpipe_resf_core::{MultiwordToken, Pipeline, Sentence, TokenMisc};
+    use udpipe_resf_neural::Model;
+    use udpipe_resf_tokenizer::TokenizerModel;
 
     use crate::multiword::{MultiwordSplitterTrainer, MultiwordSplitterTrainerConfig};
     use crate::tokenizer_gru::{GruTokenizerTrainer, GruTokenizerTrainerConfig};

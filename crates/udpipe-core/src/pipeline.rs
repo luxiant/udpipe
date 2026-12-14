@@ -12,7 +12,7 @@
 
 use std::io::Write;
 
-use udpipe_infra::{NamedValues, UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{NamedValues, UdpipeError, UdpipeResult};
 
 use crate::input_format::{InputFormat, new_input_format};
 use crate::output_format::new_output_format;

@@ -4,8 +4,8 @@
 //! and optional `.udpipe`/`.tokenizer` files) into `UDPipe Native Bundle` v1 archives.
 //!
 //! Keeps `pickle` and TensorFlow checkpoint decoding strictly confined to this offline
-//! conversion module in `udpipe-train`, preserving the zero-pickle inference boundary
-//! of `udpipe-neural` and `Model::load`.
+//! conversion module in `udpipe-resf-train`, preserving the zero-pickle inference boundary
+//! of `udpipe-resf-neural` and `Model::load`.
 
 // DD:DQ-8 — Convert legacy UDPipe 2 artifacts offline into dependency-free UDPipe Native Bundle v1.
 // DD:DQ-14 — Mark ConvertLimits, ConvertOptions, and ConvertReport #[non_exhaustive] with explicit OOM bounds.
@@ -26,18 +26,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use udpipe_core::{DatasetMappings, FactorKind};
-use udpipe_infra::hash::fnv1a_64;
-use udpipe_infra::json::{Udpipe2Manifest, from_json_str};
-use udpipe_infra::unicode::validate_utf8;
-use udpipe_infra::{BinaryLimits, LzmaLimits, UdpipeError, UdpipeResult};
-use udpipe_neural::{
+use udpipe_resf_core::{DatasetMappings, FactorKind};
+use udpipe_resf_infra::hash::fnv1a_64;
+use udpipe_resf_infra::json::{Udpipe2Manifest, from_json_str};
+use udpipe_resf_infra::unicode::validate_utf8;
+use udpipe_resf_infra::{BinaryLimits, LzmaLimits, UdpipeError, UdpipeResult};
+use udpipe_resf_neural::{
     BUNDLE_HEADER_BYTES, BiaffineArcWeights, BiaffineLabelWeights, BundleLimits,
     ConsistentFeatsTable, DenseWeights, GruWeights, LstmWeights, Model, ModelLimits,
     PARSER_TAG_EMBED_DIM, ParserTagEmbeddings, ParserWeights, RnnLayerWeights, TagHeadWeights,
     Tensor, Udpipe2Bundle, Udpipe2Weights,
 };
-use udpipe_tokenizer::TokenizerModel;
+use udpipe_resf_tokenizer::TokenizerModel;
 
 use crate::udpipe2_graph::parse_manifest_tags;
 
@@ -1051,8 +1051,8 @@ mod tests {
     use std::env;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use udpipe_core::generate_lemma_rule;
-    use udpipe_infra::json::to_json_string;
+    use udpipe_resf_core::generate_lemma_rule;
+    use udpipe_resf_infra::json::to_json_string;
 
     use crate::udpipe_pack::{TokenizerPackInput, pack_tokenizer_udpipe_bytes};
 

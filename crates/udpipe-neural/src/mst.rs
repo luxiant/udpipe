@@ -11,7 +11,7 @@
 // DD:DQ-14 — Mark extensible MST option, mode, and result types as #[non_exhaustive].
 // DD:F-1 — Validate square shape and finite scores without panics or non-deterministic tie-breaking.
 
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 use crate::tensor::Tensor;
 

@@ -1,6 +1,6 @@
-//! Unified pure safe Rust command-line interface library (`udpipe_cli`) for UDPipe.
+//! Unified pure safe Rust command-line interface library (`udpipe_resf_cli`) for UDPipe.
 //!
-//! Provides the testable library layer backing the standalone `udpipe` binary with
+//! Provides the testable library layer backing the standalone `udpipe-resf` binary with
 //! zero new external dependencies and optional `train` feature isolation:
 //! - Default inference subcommands: `run`, `detokenize`, `evaluate`, `serve`, `client`
 //! - Optional `train` feature subcommands: `train`, `convert`
@@ -9,6 +9,7 @@
 // DD:DQ-80 — Expose explicit subcommand CLI (run, detokenize, evaluate, serve, client) with consistent exit codes (0/1/2).
 // DD:DQ-81 — Expose optional train and convert subcommands behind the train feature and guide rebuild when disabled.
 // DD:DQ-84 — Return exit code 2 with --features train rebuild guidance when train or convert is invoked without feature train.
+// DD:DQ-85 — Rename unified CLI crate to udpipe-resf-cli (library udpipe_resf_cli) and binary to udpipe-resf.
 // DD:rej:external-cli-parsers — Parse CLI arguments directly with pure safe Rust instead of external CLI parser crates.
 #![deny(unsafe_code)]
 #![warn(missing_docs)]
@@ -29,15 +30,15 @@ use std::process::ExitCode;
 
 use crate::args::{CliError, CliResult};
 
-/// Version string printed by `udpipe --version` / `udpipe -V`.
-pub const CLI_VERSION_LINE: &str = concat!("udpipe ", env!("CARGO_PKG_VERSION"));
+/// Version string printed by `udpipe-resf --version` / `udpipe-resf -V`.
+pub const CLI_VERSION_LINE: &str = concat!("udpipe-resf ", env!("CARGO_PKG_VERSION"));
 
-/// Top-level help text printed by `udpipe --help` / `udpipe -h`.
+/// Top-level help text printed by `udpipe-resf --help` / `udpipe-resf -h`.
 pub const ROOT_HELP: &str = "\
-udpipe - Unified pure safe Rust UDPipe CLI
+udpipe-resf - Unified pure safe Rust UDPipe CLI
 
 USAGE:
-    udpipe <SUBCOMMAND> [OPTIONS]
+    udpipe-resf <SUBCOMMAND> [OPTIONS]
 
 SUBCOMMANDS:
     run                     Tokenize, tag, lemmatize, and parse text using a model
@@ -52,10 +53,10 @@ OPTIONS:
     -h, --help              Print help information and exit
     -V, --version           Print version information and exit
 
-Run 'udpipe <SUBCOMMAND> --help' for subcommand-specific usage.
+Run 'udpipe-resf <SUBCOMMAND> --help' for subcommand-specific usage.
 ";
 
-/// Dispatches the unified `udpipe` CLI and returns a structured [`CliResult`].
+/// Dispatches the unified `udpipe-resf` CLI and returns a structured [`CliResult`].
 pub fn dispatch_cli(args: &[String]) -> CliResult<()> {
     let Some((first, rest)) = args.split_first() else {
         print!("{ROOT_HELP}");
@@ -92,7 +93,7 @@ fn dispatch_train(args: &[String]) -> CliResult<()> {
 #[cfg(not(feature = "train"))]
 fn dispatch_train(_args: &[String]) -> CliResult<()> {
     Err(CliError::usage(
-        "'udpipe train' requires the optional 'train' feature; rebuild with `cargo build -p udpipe-cli --features train`",
+        "'udpipe-resf train' requires the optional 'train' feature; rebuild with `cargo build -p udpipe-resf-cli --features train`",
     ))
 }
 
@@ -104,11 +105,11 @@ fn dispatch_convert(args: &[String]) -> CliResult<()> {
 #[cfg(not(feature = "train"))]
 fn dispatch_convert(_args: &[String]) -> CliResult<()> {
     Err(CliError::usage(
-        "'udpipe convert' requires the optional 'train' feature; rebuild with `cargo build -p udpipe-cli --features train`",
+        "'udpipe-resf convert' requires the optional 'train' feature; rebuild with `cargo build -p udpipe-resf-cli --features train`",
     ))
 }
 
-/// Executes the unified `udpipe` CLI for the supplied argument slice (excluding argv\[0\]),
+/// Executes the unified `udpipe-resf` CLI for the supplied argument slice (excluding argv\[0\]),
 /// printing errors to stderr and returning process exit codes (`0`, `1`, or `2`).
 pub fn run_cli(args: &[String]) -> ExitCode {
     match dispatch_cli(args) {

@@ -1,7 +1,7 @@
-//! External integration tests verifying the optional `udpipe::train` facade surface.
+//! External integration tests verifying the optional `udpipe_resf::train` facade surface.
 //!
 //! Validates end-to-end GRU tokenizer and multiword splitter training, `.udpipe` v3
-//! packaging, auto-detecting `udpipe::Model::from_bytes` reload, `udpipe::Pipeline`
+//! packaging, auto-detecting `udpipe_resf::Model::from_bytes` reload, `udpipe_resf::Pipeline`
 //! execution, and strict isolation of `candle_core` types and explicit GPU device errors.
 
 // DD:DQ-56 — Verify optional udpipe::train isolation and explicit GPU device error reporting.
@@ -20,8 +20,8 @@ use std::env;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use udpipe::infra::json::{Udpipe2Manifest, to_json_string};
-use udpipe::train::{
+use udpipe_resf::infra::json::{Udpipe2Manifest, to_json_string};
+use udpipe_resf::train::{
     AdamConfig, ConsistentFeatsMode, ConvertOptions, DevMetric, EarlyStoppingConfig, EpochReport,
     FullTrainConfig, GradClip, GruTokenizerTrainer, GruTokenizerTrainerConfig, LrSchedule,
     MultiwordSplitterTrainer, MultiwordSplitterTrainerConfig, TokenizerPackInput,
@@ -29,7 +29,7 @@ use udpipe::train::{
     consistent_feats_from_sentences, consistent_feats_from_valrules_json,
     convert_udpipe2_dir_to_file, pack_tokenizer_udpipe_bytes, train_and_package_bundle,
 };
-use udpipe::{
+use udpipe_resf::{
     DatasetMappings, Evaluator, FactorKind, GenericTokenizer, Model, MultiwordToken, NoneProvider,
     Pipeline, Sentence, TokenMisc, UdpipeError, generate_lemma_rule, new_input_format,
 };

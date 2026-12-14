@@ -14,10 +14,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use candle_core::{Device, Tensor as CandleTensor, Var};
-use udpipe_core::{DatasetBatch, DatasetMappings, FactorKind, ROOT_ID, UNK_ID};
-use udpipe_infra::json::Udpipe2Manifest;
-use udpipe_infra::{UdpipeError, UdpipeResult};
-use udpipe_neural::{
+use udpipe_resf_core::{DatasetBatch, DatasetMappings, FactorKind, ROOT_ID, UNK_ID};
+use udpipe_resf_infra::json::Udpipe2Manifest;
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_neural::{
     BiaffineArcWeights, BiaffineLabelWeights, DEFAULT_LSTM_FORGET_BIAS, DenseWeights, GruWeights,
     LstmWeights, PARSER_TAG_EMBED_DIM, ParserTagEmbeddings, ParserWeights, RnnLayerWeights,
     TagHeadWeights, Tensor as NeuralTensor, Udpipe2Weights,
@@ -73,7 +73,7 @@ pub(crate) fn parse_manifest_tags(tags_field: &str) -> UdpipeResult<Vec<FactorKi
     Ok(parsed)
 }
 
-/// Computes and validates UDPipe 2 graph dimensions matching `udpipe-neural`.
+/// Computes and validates UDPipe 2 graph dimensions matching `udpipe-resf-neural`.
 pub(crate) fn compute_graph_dimensions(
     manifest: &Udpipe2Manifest,
     mappings: &DatasetMappings,
@@ -1202,8 +1202,8 @@ impl Udpipe2Graph {
         weights: &Udpipe2Weights,
         device: &Device,
     ) -> UdpipeResult<Self> {
-        // Reuse udpipe-neural's exhaustive component validation before copying onto candle Vars.
-        let _validated = udpipe_neural::Udpipe2Network::new(
+        // Reuse udpipe-resf-neural's exhaustive component validation before copying onto candle Vars.
+        let _validated = udpipe_resf_neural::Udpipe2Network::new(
             manifest.clone(),
             mappings.clone(),
             weights.clone(),
@@ -2415,8 +2415,8 @@ pub(crate) fn pack_batch_contextual_embeddings(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use udpipe_core::{AnnotationTasks, Dataset, DatasetOptions, Sentence};
-    use udpipe_neural::{NoneProvider, PrecomputedProvider, PredictOptions, Udpipe2Network};
+    use udpipe_resf_core::{AnnotationTasks, Dataset, DatasetOptions, Sentence};
+    use udpipe_resf_neural::{NoneProvider, PrecomputedProvider, PredictOptions, Udpipe2Network};
 
     use crate::optim::{AdamConfig, AdamOptimizer, GradClip};
 

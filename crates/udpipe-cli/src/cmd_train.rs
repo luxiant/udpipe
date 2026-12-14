@@ -1,4 +1,4 @@
-//! Implementation of the optional `udpipe train` subcommand (`feature = "train"`).
+//! Implementation of the optional `udpipe-resf train` subcommand (`feature = "train"`).
 
 // DD:DQ-56 — Gate all training CLI commands cleanly behind the optional train feature.
 // DD:DQ-69 — Connect train udpipe2 and train full to BundlePackager and train_and_package_bundle.
@@ -10,16 +10,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use udpipe::infra::container::CzechTokenizerLanguage;
-use udpipe::infra::json::{Udpipe2Manifest, from_json_str};
-use udpipe::train::{
+use udpipe_resf::infra::container::CzechTokenizerLanguage;
+use udpipe_resf::infra::json::{Udpipe2Manifest, from_json_str};
+use udpipe_resf::train::{
     BundlePackager, ConsistentFeatsMode, DevMetric, EarlyStoppingConfig, EpochReport,
     FullTrainConfig, GruTokenizerTrainer, GruTokenizerTrainerConfig, MultiwordSplitterTrainer,
     MultiwordSplitterTrainerConfig, TokenizerPackInput, TokenizerTrainPlan, TrainDevice,
     TrainObserver, Udpipe2Trainer, Udpipe2TrainerConfig, pack_tokenizer_udpipe_file,
     train_and_package_bundle,
 };
-use udpipe::{
+use udpipe_resf::{
     CzechTokenizer, GenericTokenizer, HttpWEmbeddingConfig, HttpWEmbeddingProvider, NoneProvider,
     PrecomputedProvider, Sentence, UdpipeError, WEmbeddingProvider, new_input_format,
 };
@@ -30,12 +30,12 @@ use crate::args::{
 };
 use crate::io_util::{read_bytes_file, read_utf8_file};
 
-/// Overview help text printed by `udpipe train --help`.
+/// Overview help text printed by `udpipe-resf train --help`.
 pub const TRAIN_HELP: &str = "\
-udpipe train - Train UDPipe tokenizers, UDPipe 2 taggers/parsers, or full native bundles
+udpipe-resf train - Train UDPipe tokenizers, UDPipe 2 taggers/parsers, or full native bundles
 
 USAGE:
-    udpipe train <tokenizer|udpipe2|full> [OPTIONS]
+    udpipe-resf train <tokenizer|udpipe2|full> [OPTIONS]
 
 SUBCOMMANDS:
     tokenizer               Train a GRU tokenizer (+ optional MWT splitter) and save .udpipe v3
@@ -46,12 +46,12 @@ OPTIONS:
     -h, --help              Print help information and exit
 ";
 
-/// Help text printed by `udpipe train tokenizer --help`.
+/// Help text printed by `udpipe-resf train tokenizer --help`.
 pub const TRAIN_TOKENIZER_HELP: &str = "\
-udpipe train tokenizer - Train a GRU tokenizer and optional multiword splitter (.udpipe v3)
+udpipe-resf train tokenizer - Train a GRU tokenizer and optional multiword splitter (.udpipe v3)
 
 USAGE:
-    udpipe train tokenizer --train <conllu> --output <path.udpipe> [OPTIONS]
+    udpipe-resf train tokenizer --train <conllu> --output <path.udpipe> [OPTIONS]
 
 OPTIONS:
     --train <path>              Training CoNLL-U file (required)
@@ -77,12 +77,12 @@ OPTIONS:
     -h, --help                  Print help information and exit
 ";
 
-/// Help text printed by `udpipe train udpipe2 --help`.
+/// Help text printed by `udpipe-resf train udpipe2 --help`.
 pub const TRAIN_UDPIPE2_HELP: &str = "\
-udpipe train udpipe2 - Train a UDPipe 2 multi-task neural model into UDPipe Native Bundle v1
+udpipe-resf train udpipe2 - Train a UDPipe 2 multi-task neural model into UDPipe Native Bundle v1
 
 USAGE:
-    udpipe train udpipe2 --train <conllu> --output <bundle> [OPTIONS]
+    udpipe-resf train udpipe2 --train <conllu> --output <bundle> [OPTIONS]
 
 OPTIONS:
     --train <path>              Training CoNLL-U file (required)
@@ -128,12 +128,12 @@ OPTIONS:
     -h, --help                  Print help information and exit
 ";
 
-/// Help text printed by `udpipe train full --help`.
+/// Help text printed by `udpipe-resf train full --help`.
 pub const TRAIN_FULL_HELP: &str = "\
-udpipe train full - Train tokenizer and UDPipe 2 model together into a verified Native Bundle v1
+udpipe-resf train full - Train tokenizer and UDPipe 2 model together into a verified Native Bundle v1
 
 USAGE:
-    udpipe train full --train <conllu> --output <bundle> [OPTIONS]
+    udpipe-resf train full --train <conllu> --output <bundle> [OPTIONS]
 
 TOKENIZER OPTIONS:
     --tokenizer-mode <mode>     gru (default) | generic | czech | none
@@ -151,11 +151,11 @@ TOKENIZER OPTIONS:
     --mwt-version <1|2>         MultiwordSplitter version (default: 2)
     --mwt-penalty <n>           MultiwordSplitter suffix negative penalty (default: 10)
 
-All `udpipe train udpipe2` flags (--train, --dev, --output, --manifest, --epochs, --device,
+All `udpipe-resf train udpipe2` flags (--train, --dev, --output, --manifest, --epochs, --device,
 --consistent-feats, --wembedding-*, etc.) are also accepted.
 ";
 
-/// Tokenizer strategy selectable via `udpipe train full --tokenizer-mode`.
+/// Tokenizer strategy selectable via `udpipe-resf train full --tokenizer-mode`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FullTokenizerMode {
@@ -169,7 +169,7 @@ pub enum FullTokenizerMode {
     None,
 }
 
-/// Validated options for `udpipe train tokenizer`.
+/// Validated options for `udpipe-resf train tokenizer`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrainTokenizerOptions {
@@ -185,7 +185,7 @@ pub struct TrainTokenizerOptions {
     pub mwt_config: Option<MultiwordSplitterTrainerConfig>,
 }
 
-/// Validated options for `udpipe train udpipe2`.
+/// Validated options for `udpipe-resf train udpipe2`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrainUdpipe2Options {
@@ -219,7 +219,7 @@ pub struct TrainUdpipe2Options {
     pub verify_reload: bool,
 }
 
-/// Validated options for `udpipe train full`.
+/// Validated options for `udpipe-resf train full`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrainFullOptions {
@@ -310,7 +310,7 @@ impl TrainObserver for StderrObserver {
     }
 }
 
-/// Parses CLI arguments for `udpipe train tokenizer`.
+/// Parses CLI arguments for `udpipe-resf train tokenizer`.
 pub fn parse_train_tokenizer_args(
     args: &[String],
 ) -> CliResult<ParsedAction<TrainTokenizerOptions>> {
@@ -326,7 +326,7 @@ pub fn parse_train_tokenizer_args(
         match item {
             ArgItem::Positional(pos) => {
                 return Err(CliError::usage(format!(
-                    "unexpected positional argument '{pos}' for 'udpipe train tokenizer'"
+                    "unexpected positional argument '{pos}' for 'udpipe-resf train tokenizer'"
                 )));
             }
             ArgItem::Flag { name, inline_value } => match name {
@@ -417,7 +417,7 @@ pub fn parse_train_tokenizer_args(
                 }
                 other => {
                     return Err(CliError::usage(format!(
-                        "unknown flag '{other}' for 'udpipe train tokenizer'"
+                        "unknown flag '{other}' for 'udpipe-resf train tokenizer'"
                     )));
                 }
             },
@@ -426,12 +426,12 @@ pub fn parse_train_tokenizer_args(
 
     let Some(train_path) = train_path else {
         return Err(CliError::usage(
-            "missing required --train <conllu> for 'udpipe train tokenizer'",
+            "missing required --train <conllu> for 'udpipe-resf train tokenizer'",
         ));
     };
     let Some(output_path) = output_path else {
         return Err(CliError::usage(
-            "missing required --output <path.udpipe> for 'udpipe train tokenizer'",
+            "missing required --output <path.udpipe> for 'udpipe-resf train tokenizer'",
         ));
     };
 
@@ -587,7 +587,7 @@ impl Udpipe2FlagOverrides {
     }
 }
 
-/// Parses CLI arguments for `udpipe train udpipe2`.
+/// Parses CLI arguments for `udpipe-resf train udpipe2`.
 pub fn parse_train_udpipe2_args(args: &[String]) -> CliResult<ParsedAction<TrainUdpipe2Options>> {
     match parse_train_udpipe2_or_full(args, false)? {
         ParsedAction::Help => Ok(ParsedAction::Help),
@@ -595,7 +595,7 @@ pub fn parse_train_udpipe2_args(args: &[String]) -> CliResult<ParsedAction<Train
     }
 }
 
-/// Parses CLI arguments for `udpipe train full`.
+/// Parses CLI arguments for `udpipe-resf train full`.
 pub fn parse_train_full_args(args: &[String]) -> CliResult<ParsedAction<TrainFullOptions>> {
     match parse_train_udpipe2_or_full(args, true)? {
         ParsedAction::Help => Ok(ParsedAction::Help),
@@ -623,9 +623,9 @@ fn parse_train_udpipe2_or_full(
     )>,
 > {
     let cmd_name = if allow_full_flags {
-        "udpipe train full"
+        "udpipe-resf train full"
     } else {
-        "udpipe train udpipe2"
+        "udpipe-resf train udpipe2"
     };
 
     let mut train_path: Option<PathBuf> = None;
@@ -929,7 +929,7 @@ fn parse_train_udpipe2_or_full(
 
     if allow_full_flags && explicit_tok_mode.is_some() && tokenizer_file.is_some() {
         return Err(CliError::usage(
-            "--tokenizer-mode and --tokenizer-file are mutually exclusive in 'udpipe train full'",
+            "--tokenizer-mode and --tokenizer-file are mutually exclusive in 'udpipe-resf train full'",
         ));
     }
 
@@ -985,7 +985,7 @@ fn parse_train_udpipe2_or_full(
     )))
 }
 
-/// Executes `udpipe train <tokenizer|udpipe2|full> ...`.
+/// Executes `udpipe-resf train <tokenizer|udpipe2|full> ...`.
 pub fn execute_train(args: &[String]) -> CliResult<()> {
     let Some((subcmd, rest)) = args.split_first() else {
         return Err(CliError::usage(
@@ -1001,7 +1001,7 @@ pub fn execute_train(args: &[String]) -> CliResult<()> {
         "udpipe2" => execute_train_udpipe2(rest),
         "full" => execute_train_full(rest),
         other => Err(CliError::usage(format!(
-            "unknown 'udpipe train' subcommand '{other}' (expected 'tokenizer', 'udpipe2', or 'full')"
+            "unknown 'udpipe-resf train' subcommand '{other}' (expected 'tokenizer', 'udpipe2', or 'full')"
         ))),
     }
 }

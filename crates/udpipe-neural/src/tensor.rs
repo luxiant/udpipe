@@ -7,7 +7,7 @@
 // DD:DQ-41 — Provide row-major Tensor container with checked shapes and finite-value validation.
 // DD:F-1 — Reject overflows, shape mismatches, out-of-bounds indices, and NaN/Inf via UdpipeError::Tensor.
 
-use udpipe_infra::{UdpipeError, UdpipeResult};
+use udpipe_resf_infra::{UdpipeError, UdpipeResult};
 
 /// Computes the checked product of tensor dimensions.
 pub(crate) fn checked_numel(shape: &[usize]) -> UdpipeResult<usize> {

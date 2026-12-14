@@ -1,6 +1,6 @@
 //! Core domain types, I/O formats, and unidirectional pipeline contracts for UDPipe.
 //!
-//! This layer depends strictly on `udpipe-infra` and defines the lossless sentence
+//! This layer depends strictly on `udpipe-resf-infra` and defines the lossless sentence
 //! model, streaming input/output format traits, and batch-aligned pipeline
 //! orchestration traits shared by downstream tokenizer and neural crates.
 

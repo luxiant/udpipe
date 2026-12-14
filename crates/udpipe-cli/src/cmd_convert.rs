@@ -1,4 +1,4 @@
-//! Implementation of the optional `udpipe convert` subcommand (`feature = "train"`).
+//! Implementation of the optional `udpipe-resf convert` subcommand (`feature = "train"`).
 
 // DD:DQ-68 — Connect offline UDPipe 2 conversion CLI to convert_udpipe2_dir_to_file and convert_udpipe2_npz_to_bundle.
 // DD:DQ-81 — Expose directory and --npz conversion modes with explicit ConvertReport summaries.
@@ -8,22 +8,22 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use udpipe::infra::json::{Udpipe2Manifest, from_json_str};
-use udpipe::train::{
+use udpipe_resf::infra::json::{Udpipe2Manifest, from_json_str};
+use udpipe_resf::train::{
     ConvertOptions, ConvertReport, convert_udpipe2_dir_to_file, convert_udpipe2_npz_to_bundle,
     load_consistent_feats_gzip_npy, parse_mappings_pickle_bytes,
 };
-use udpipe::{ConsistentFeatsTable, DatasetMappings, UdpipeError};
+use udpipe_resf::{ConsistentFeatsTable, DatasetMappings, UdpipeError};
 
 use crate::args::{ArgCursor, ArgItem, CliError, CliResult, ParsedAction, parse_non_empty};
 use crate::io_util::{read_bytes_file, read_utf8_file};
 
-/// Help text printed by `udpipe convert --help`.
+/// Help text printed by `udpipe-resf convert --help`.
 pub const CONVERT_HELP: &str = "\
-udpipe convert - Convert legacy UDPipe 2 model directories or .npz archives into UDPipe Native Bundle v1
+udpipe-resf convert - Convert legacy UDPipe 2 model directories or .npz archives into UDPipe Native Bundle v1
 
 USAGE:
-    udpipe convert --input-dir <dir> --output <bundle> [OPTIONS]
+    udpipe-resf convert --input-dir <dir> --output <bundle> [OPTIONS]
 
 OPTIONS:
     --input-dir <dir>           Legacy UDPipe 2 model directory containing options.json & mappings.pickle (required)
@@ -38,7 +38,7 @@ OPTIONS:
     -h, --help                  Print help information and exit
 ";
 
-/// Validated options for `udpipe convert`.
+/// Validated options for `udpipe-resf convert`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConvertCliOptions {
@@ -62,7 +62,7 @@ pub struct ConvertCliOptions {
     pub strict_vars: bool,
 }
 
-/// Parses CLI arguments for `udpipe convert`.
+/// Parses CLI arguments for `udpipe-resf convert`.
 pub fn parse_convert_args(args: &[String]) -> CliResult<ParsedAction<ConvertCliOptions>> {
     let mut input_dir: Option<PathBuf> = None;
     let mut output_path: Option<PathBuf> = None;
@@ -79,7 +79,7 @@ pub fn parse_convert_args(args: &[String]) -> CliResult<ParsedAction<ConvertCliO
         match item {
             ArgItem::Positional(pos) => {
                 return Err(CliError::usage(format!(
-                    "unexpected positional argument '{pos}' for 'udpipe convert'"
+                    "unexpected positional argument '{pos}' for 'udpipe-resf convert'"
                 )));
             }
             ArgItem::Flag { name, inline_value } => match name {
@@ -125,7 +125,7 @@ pub fn parse_convert_args(args: &[String]) -> CliResult<ParsedAction<ConvertCliO
                 }
                 other => {
                     return Err(CliError::usage(format!(
-                        "unknown flag '{other}' for 'udpipe convert'"
+                        "unknown flag '{other}' for 'udpipe-resf convert'"
                     )));
                 }
             },
@@ -134,12 +134,12 @@ pub fn parse_convert_args(args: &[String]) -> CliResult<ParsedAction<ConvertCliO
 
     let Some(input_dir) = input_dir else {
         return Err(CliError::usage(
-            "missing required --input-dir <dir> for 'udpipe convert'",
+            "missing required --input-dir <dir> for 'udpipe-resf convert'",
         ));
     };
     let Some(output_path) = output_path else {
         return Err(CliError::usage(
-            "missing required --output <bundle> for 'udpipe convert'",
+            "missing required --output <bundle> for 'udpipe-resf convert'",
         ));
     };
 
@@ -167,7 +167,7 @@ pub fn parse_convert_args(args: &[String]) -> CliResult<ParsedAction<ConvertCliO
     }))
 }
 
-/// Executes `udpipe convert`.
+/// Executes `udpipe-resf convert`.
 pub fn execute_convert(args: &[String]) -> CliResult<()> {
     let opts = match parse_convert_args(args)? {
         ParsedAction::Help => {

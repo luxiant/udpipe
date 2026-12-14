@@ -1541,35 +1541,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
-name = "udpipe"
+name = "udpipe-resf"
 version = "0.1.0"
 dependencies = [
- "udpipe-core",
- "udpipe-infra",
- "udpipe-neural",
- "udpipe-tokenizer",
- "udpipe-train",
+ "udpipe-resf-core",
+ "udpipe-resf-infra",
+ "udpipe-resf-neural",
+ "udpipe-resf-tokenizer",
+ "udpipe-resf-train",
 ]
 
 [[package]]
-name = "udpipe-cli"
+name = "udpipe-resf-cli"
 version = "0.1.0"
 dependencies = [
- "udpipe",
- "udpipe-server",
+ "udpipe-resf",
+ "udpipe-resf-server",
 ]
 
 [[package]]
-name = "udpipe-core"
+name = "udpipe-resf-core"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "udpipe-infra",
+ "udpipe-resf-infra",
 ]
 
 [[package]]
-name = "udpipe-infra"
+name = "udpipe-resf-infra"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -1580,42 +1580,42 @@ dependencies = [
 ]
 
 [[package]]
-name = "udpipe-neural"
+name = "udpipe-resf-neural"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "udpipe-core",
- "udpipe-infra",
- "udpipe-tokenizer",
+ "udpipe-resf-core",
+ "udpipe-resf-infra",
+ "udpipe-resf-tokenizer",
 ]
 
 [[package]]
-name = "udpipe-server"
+name = "udpipe-resf-server"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "udpipe",
+ "udpipe-resf",
 ]
 
 [[package]]
-name = "udpipe-tokenizer"
+name = "udpipe-resf-tokenizer"
 version = "0.1.0"
 dependencies = [
- "udpipe-core",
- "udpipe-infra",
+ "udpipe-resf-core",
+ "udpipe-resf-infra",
 ]
 
 [[package]]
-name = "udpipe-train"
+name = "udpipe-resf-train"
 version = "0.1.0"
 dependencies = [
  "candle-core",
- "udpipe-core",
- "udpipe-infra",
- "udpipe-neural",
- "udpipe-tokenizer",
+ "udpipe-resf-core",
+ "udpipe-resf-infra",
+ "udpipe-resf-neural",
+ "udpipe-resf-tokenizer",
 ]
 
 [[package]]

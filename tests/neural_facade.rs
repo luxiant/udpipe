@@ -1,4 +1,4 @@
-//! External crate integration tests for the `udpipe` neural facade (`neural-1`, `neural-2`, and `neural-3`).
+//! External crate integration tests for the `udpipe-resf` neural facade (`neural-1`, `neural-2`, and `neural-3`).
 
 // DD:DQ-40 — Verify pure safe Rust f32 neural primitives from external crate boundary.
 // DD:DQ-41 — Verify tensor, ops, Biaffine, and LSTM/GRU kernels via facade exports.
@@ -23,13 +23,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use udpipe::infra::container::{MultiwordSplitterSection, TokenizerSection, UdpipeContainer};
-use udpipe::infra::json::Udpipe2Manifest;
-use udpipe::neural::{
+use udpipe_resf::infra::container::{MultiwordSplitterSection, TokenizerSection, UdpipeContainer};
+use udpipe_resf::infra::json::Udpipe2Manifest;
+use udpipe_resf::neural::{
     BiRnnMerge, BiaffineArcWeights, BiaffineLabelWeights, GruWeights, LstmWeights, bi_gru, bi_lstm,
     biaffine_arc, biaffine_label, log_softmax_last_dim,
 };
-use udpipe::{
+use udpipe_resf::{
     AnnotationTasks, BUNDLE_FORMAT_VERSION, BUNDLE_MAGIC, BatchPrediction, BinaryLimits,
     BundleLimits, ConsistentFeatsTable, DatasetMappings, DenseWeights, EvaluationOptions,
     Evaluator, FactorKind, GruTokenizer, GruTokenizerParams, HttpWEmbeddingConfig,
@@ -472,7 +472,7 @@ fn facade_bundle_round_trip_inference_morpho_and_evaluator_end_to_end() {
     assert_eq!(predicted_sents[0].real_words()[1].xpostag, "VB-S");
     assert_eq!(predicted_sents[0].real_words()[1].lemma, "běžet-1_;S");
 
-    // Self-evaluation via udpipe-core Evaluator confirms valid single-root tree and CoNLL-U fields
+    // Self-evaluation via udpipe-resf-core Evaluator confirms valid single-root tree and CoNLL-U fields
     let report = Evaluator::evaluate_sentences_with_options(
         &predicted_sents,
         &predicted_sents,

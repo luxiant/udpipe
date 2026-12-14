@@ -1,4 +1,4 @@
-//! External-crate integration tests verifying the top-level `udpipe` tokenizer facade.
+//! External-crate integration tests verifying the top-level `udpipe-resf` tokenizer facade.
 
 // DD:DQ-30 — Verify Send + Sync contracts and TokenizerOptions/TokenizerInputFormat usability.
 // DD:DQ-31 — Verify GenericTokenizer, CzechTokenizer, and unified new_input_format routing.
@@ -11,11 +11,11 @@
 
 use std::collections::BTreeMap;
 
-use udpipe::infra::container::{
+use udpipe_resf::infra::container::{
     CzechTokenizerLanguage, MultiwordSplitterSection, TokenizerSection,
 };
-use udpipe::infra::unicode::CategoryMask;
-use udpipe::{
+use udpipe_resf::infra::unicode::CategoryMask;
+use udpipe_resf::{
     AnnotationTasks, AnnotatorOptions, CzechTokenizer, Detokenizer, GenericTokenizer,
     GruCellWeights, GruMatrix, GruTokenizer, GruTokenizerParams, InputFormat, ModelBackend,
     MultiwordSplitter, Pipeline, Sentence, TokenMisc, Tokenizer, TokenizerModel, TokenizerOptions,
@@ -86,8 +86,8 @@ fn facade_new_input_format_supports_generic_tokenizer_while_core_keeps_layer2_bo
     assert_eq!(rsents[0].words[2].form, "https://example.org/test");
     assert_eq!(rsents[0].words[2].misc, "SpaceAfter=No|TokenRange=6:30");
 
-    // Layer 2 udpipe::core::new_input_format still rejects generic_tokenizer with UdpipeError::Model.
-    let layer2_err = udpipe::core::new_input_format("generic_tokenizer")
+    // Layer 2 udpipe_resf::core::new_input_format still rejects generic_tokenizer with UdpipeError::Model.
+    let layer2_err = udpipe_resf::core::new_input_format("generic_tokenizer")
         .err()
         .unwrap();
     assert!(matches!(layer2_err, UdpipeError::Model(_)));
@@ -216,7 +216,7 @@ fn facade_loads_synthetic_lzma_gru_and_mwt_udpipe_model_through_pipeline() {
     .unwrap();
     let udpipe_bytes = container.to_tokenizer_only_bytes().unwrap();
 
-    // Load via top-level TokenizerModel and run through udpipe::Pipeline.
+    // Load via top-level TokenizerModel and run through udpipe_resf::Pipeline.
     let model = TokenizerModel::from_bytes(&udpipe_bytes).unwrap();
     assert_eq!(model.model_version(), 3);
     assert!(model.has_tokenizer());

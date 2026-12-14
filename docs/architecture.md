@@ -11,7 +11,7 @@
 1. **표면 API 및 사용자 경험 연속성 (`DQ-6`)**: 구식 C++ 원시 시그니처나 SWIG 아웃 파라미터 대신 Python Wrapper(`ufal.udpipe`)의 추론·입출력 표면(`Model`, `Pipeline`, `Sentence`, `Word`, `MultiwordToken`, `EmptyNode`, `InputFormat`, `OutputFormat`)과 `udpipe2`의 데이터셋·평가 표면(`Dataset`, `Evaluator`, `Udpipe2Options`)을 1차 기준으로 삼습니다. 다만 Rust 관용구에 맞추어 아웃 파라미터는 `UdpipeResult<T>`(`Result<T, UdpipeError>`)로 치환하고, 메서드명은 `snake_case`로 정렬하며, 공유 추론 자원은 전역 가변 상태를 제거해 `Send + Sync`를 만족하도록 설계합니다.
 2. **레거시 분절 해소 및 단방향 파이프라인 정렬 (`DQ-5`)**: UDPipe 1과 UDPipe 2 사이에 얽혀 있던 언어·런타임 이원화와 프로세스 분기 우회를 제거하고, 내부 처리 경로를 `InputFormat -> Tokenizer -> Annotator(AnnotationTasks) -> OutputFormat`의 단방향 파이프라인으로 통합합니다. 태깅, 표제어 추출, 의존 구문 분석이 함께 요청될 때는 작업 마스크(`AnnotationTasks`)를 통해 UDPipe 2의 공유 BiRNN 인코더와 컨텍스트 임베딩을 문장 배치당 1회만 계산하고 활성화된 출력 헤드만 디코딩합니다.
 3. **안전성 및 결정론 불변식 (`F-1`)**: 모든 크레이트에 `#![deny(unsafe_code)]`를 기본 적용하며, 프로덕션 경로에서 `.unwrap()`, `.unwrap_or_default()`, `panic!()`, `todo!()`, `unimplemented!()`, 불변식 근거 없는 `.expect()`를 금지합니다. 또한 무작위 해시 시드에 의존하는 비결정적 순회를 배제하여 동일한 입력과 시드에 대해 항상 동일한 결과를 산출합니다.
-4. **시점 중립성 및 폐기·구식화 내성 (`F-2`, `DQ-3`, `DQ-14`)**: 워크스페이스 전역에서 `edition = "2024"`, `resolver = "3"`, `license = "MPL-2.0"`, `stable` 도구 체인을 유지합니다. 루트 `Cargo.toml`의 `[workspace.lints]`에서 `unsafe_code`, `deprecated`, `future_incompatible`, `unused_must_use`를 모두 `deny`로 고정하고 전 멤버가 `[lints] workspace = true`로 상속합니다. 외부 크레이트의 타입과 에러는 공개 API 시그니처에 직접 노출하지 않고 내부 래퍼와 `UdpipeError` 뒤로 격리하며, 확장이 열려 있는 공개 열거형과 설정 구조체에는 `#[non_exhaustive]`를 부여합니다. 또한 C FFI 래퍼(`*-sys`) 도입을 배제하고 표준 라이브러리와 순수 안전 Rust 구현을 우선합니다.
+4. **시점 중립성 및 폐기·구식화 내성 (`F-2`, `DQ-3`, `DQ-14`, `DQ-87`)**: 워크스페이스 전역에서 `edition = "2024"`, `resolver = "3"`, `license = "MPL-2.0"`, `stable` 도구 체인을 유지합니다. 루트 `Cargo.toml`의 `[workspace.lints]`에서 `rust`(`unsafe_code`, `deprecated`, `future_incompatible`, `unused_must_use`) 및 `rustdoc`(`broken_intra_doc_links`)을 모두 `deny`로 고정하고 전 멤버가 `[lints] workspace = true`로 상속합니다. 외부 크레이트의 타입과 에러는 공개 API 시그니처에 직접 노출하지 않고 내부 래퍼와 `UdpipeError` 뒤로 격리하며, 확장이 열려 있는 공개 열거형과 설정 구조체에는 `#[non_exhaustive]`를 부여합니다. 또한 C FFI 래퍼(`*-sys`) 도입을 배제하고 표준 라이브러리와 순수 안전 Rust 구현을 우선합니다.
 
 ---
 
@@ -21,15 +21,15 @@
 
 ```mermaid
 flowchart TD
-    infra["1계층: udpipe-infra (에러·유니코드·옵션·해시·JSON·바이너리·LZMA1·컨테이너)"]
-    core["2계층: udpipe-core (Sentence·CoNLL-U·6종 입출력·AnnotationTasks·평가)"]
-    tok["3계층: udpipe-tokenizer (GRU·규칙 토크나이저·다중어 분리기·디토크나이저)"]
-    neural["4계층: udpipe-neural (경량 텐서·BiRNN·Biaffine·CLE·WEmbeddingProvider)"]
-    train["5계층: udpipe-train (학습 인프라·GRU/MWT 학습·.udpipe 패키징·UDPipe 2 학습/변환)"]
-    server["6계층: udpipe-server (크로스 플랫폼 멀티스레드 HTTP/1.1 REST 서버·클라이언트·단독 바이너리)"]
-    cli["6계층: udpipe-cli (통합 udpipe CLI, optional train feature)"]
-    facade["최상위 파사드: udpipe (공개 API 통합 재노출, optional train feature)"]
-    xtask["검증 도구: xtask (이원 feature 8단계 CI 및 원장·이중 격리 검사)"]
+    infra["1계층: udpipe-resf-infra (에러·유니코드·옵션·해시·JSON·바이너리·LZMA1·컨테이너)"]
+    core["2계층: udpipe-resf-core (Sentence·CoNLL-U·6종 입출력·AnnotationTasks·평가)"]
+    tok["3계층: udpipe-resf-tokenizer (GRU·규칙 토크나이저·다중어 분리기·디토크나이저)"]
+    neural["4계층: udpipe-resf-neural (경량 텐서·BiRNN·Biaffine·CLE·WEmbeddingProvider)"]
+    train["5계층: udpipe-resf-train (학습 인프라·GRU/MWT 학습·.udpipe 패키징·UDPipe 2 학습/변환)"]
+    server["6계층: udpipe-resf-server (크로스 플랫폼 멀티스레드 HTTP/1.1 REST 서버·클라이언트·단독 바이너리)"]
+    cli["6계층: udpipe-resf-cli (통합 udpipe-resf CLI, optional train feature)"]
+    facade["최상위 파사드: udpipe-resf (공개 API 통합 재노출, optional train feature)"]
+    xtask["검증 도구: xtask (이원 feature 10단계 CI 및 원장·이중 격리 검사)"]
 
     infra --> core
     core --> tok
@@ -46,19 +46,21 @@ flowchart TD
     server --> cli
 ```
 
-### 현재 구축된 워크스페이스 멤버 (9멤버 최종 기준선)
+### 현재 구축된 워크스페이스 멤버 (9멤버 `udpipe-resf` 네임스페이스 기준선, `DQ-85`)
 
-| 멤버 경로 | 크레이트명 | 역할 및 경계 |
-|---|---|---|
-| `.` | `udpipe` | 최상위 공개 라이브러리 파사드입니다. 기본 feature(`default = []`)는 `udpipe-train`, `candle-core`, `udpipe-server`, `udpipe-cli`에 일절 의존하지 않으며 `udpipe-infra` 기반 타입(`Udpipe2Manifest`, `JsonValue` 포함), `udpipe-core`(`METRIC_NAMES` 포함), `udpipe-tokenizer`, `udpipe-neural` 공개 표면을 루트 및 `pub mod infra`, `core`, `tokenizer`, `neural`로 재노출합니다. 선택적 `train`, `train-cuda`, `train-metal` feature 활성 시 `#[cfg(feature = "train")] pub mod train`으로 `udpipe-train` 표면을 노출하며, 크레이트 루트 doctest와 실행 예제(`examples/basic_pipeline.rs`, `examples/train_and_bundle.rs`), 루트 `README.md`를 제공합니다(`DQ-56`, `DQ-60`, `DQ-73`, `DQ-82`, `DQ-84`). |
-| `crates/udpipe-infra` | `udpipe-infra` | 1계층 기반 인프라 크레이트입니다. 상위 도메인(문장, 토크나이저, 신경망, 학습)에 전혀 의존하지 않으며 8개 모듈로 완결됩니다. |
-| `crates/udpipe-core` | `udpipe-core` | 2계층 핵심 도메인·입출력·파이프라인·데이터셋·평가 크레이트입니다. `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않고 7개 모듈로 완결됩니다(`DQ-20`~`DQ-29`, `DQ-41`·`DQ-45` 릴리스 빌드 수정). |
-| `crates/udpipe-tokenizer` | `udpipe-tokenizer` | 3계층 토큰화·문장 분리·다중어 분리·`.udpipe` 토크나이저 백엔드·디토크나이저 크레이트입니다. `udpipe-core`와 `udpipe-infra`만 참조하며 외부 크레이트 직접 의존 0건을 유지한 채 9개 공개 모듈과 내부 공유 `url_detector`로 완결됩니다(`DQ-30`~`DQ-39`). |
-| `crates/udpipe-neural` | `udpipe-neural` | 4계층 순수 안전 Rust `f32` 신경망 추론 코어·MST 디코더·컨텍스트 임베딩 공급자·사후 형태소 중의성 해소·UDPipe 2 추론 엔진·네이티브 번들 v1·통합 `Model`/`Udpipe2Model` 크레이트입니다. 워크스페이스 내부 크레이트(`udpipe-tokenizer`, `udpipe-core`, `udpipe-infra`)와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트 0건으로 9개 공개 모듈(`tensor`, `ops`, `rnn`, `mst`, `wembedding`, `morpho`, `network`, `bundle`, `model`)을 완결했습니다(`DQ-40`~`DQ-55`, `O-3` 소비 닫힘, `neural` 아크 공식 종결). |
-| `crates/udpipe-train` | `udpipe-train` | 5계층 학습 크레이트입니다. 루트 `[workspace.dependencies]`에 신규 승인된 `candle-core = { version = "0.11", default-features = false }` 단일 외부 크레이트를 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리하고(`F-2`, `DQ-56`), `cuda`·`metal` 패스스루 feature를 제공합니다. `training-1`에서 공통 학습 인프라·GRU/MWT 학습·`.udpipe` 패키징 8개 공개 모듈(`device`, `rng`, `optim`, `schedule`, `metrics`, `tokenizer_gru`, `multiword`, `udpipe_pack`, `DQ-56`~`DQ-61`)을, `training-2`에서 내부 `udpipe2_graph`와 공개 `consistent_feats`·`udpipe2_trainer`(`DQ-62`~`DQ-67`)를, 그리고 `training-3`에서 신규 외부 의존성 0건의 정식 번들 패키저 `bundle_pack`과 순수 안전 Rust 오프라인 1회 변환 모듈 `convert`(`DQ-68`~`DQ-72`, `O-2` 소비 닫힘)를 완성해 `training` 아크를 공식 종결했습니다(`DQ-56`~`DQ-72`). |
-| `crates/udpipe-server` | `udpipe-server` | 6계층 서비스 크레이트(`udpipe-server -> udpipe` 기본 추론 전용 단방향 의존)입니다. 신규 외부 크레이트 0건으로 `std::net`·`std::thread`·내부 격리된 `serde`·`serde_json`만 사용하여 결정론적 멀티스레드 모델 레지스트리(`registry`), 순수 안전 Rust HTTP/1.1 전송 계층(`http`), OS 비종속 유계 스레드풀 REST 서버(`server`), 순수 안전 Rust REST 클라이언트(`client`), 단독 바이너리(`main`), 그리고 루프백 실행 예제(`examples/rest_server_client.rs`)를 제공합니다(`DQ-73`~`DQ-78`, `DQ-82`, `rej:async-http-stack`, `term:model-registry`). |
-| `crates/udpipe-cli` | `udpipe-cli` | 6계층 통합 CLI 크레이트(`udpipe-cli [optional train] -> { udpipe, udpipe-server }` 단방향 의존)입니다. 외부 CLI 파서 크레이트 도입 없이(`rej:external-cli-parsers`) 테스트 가능한 라이브러리(`udpipe_cli`)와 `doc = false` 단일 통합 바이너리(`udpipe`)를 구성하며, 기본 feature(`default = []`)에서 `udpipe-train`·`candle-core` 무의존을 유지한 채 `run`, `detokenize`, `evaluate`, `serve`, `client` 5종 기본 명령과 선택적 `train` feature 하위 명령 `train`(tokenizer·udpipe2·full)·`convert`(디렉토리·`.npz`)를 제공합니다(`DQ-79`~`DQ-84`). |
-| `xtask` | `xtask` | `publish = false` 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`), 기본 `udpipe`(`udpipe-train`, `candle-core`, `udpipe-server`, `udpipe-cli` 각 0건) 및 기본 `udpipe-cli`(`udpipe-train`, `candle-core` 각 0건) 이중 의존성 트리 격리 검증, 그리고 기본/`udpipe/train,udpipe-cli/train` 이원 feature 8단계 통합 CI(`cargo xtask ci`)를 집행합니다(`DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`, `DQ-79`, `DQ-83`). |
+디렉토리 경로(`crates/udpipe-*`)는 Git 이력 연속성을 위해 그대로 유지하며, 공개 대상 8개 크레이트의 패키지명·라이브러리명·바이너리명을 `udpipe-resf` 네임스페이스로 통일했습니다(`DQ-85`).
+
+| 멤버 경로 (유지) | 패키지명 | 라이브러리 / 바이너리명 | 역할 및 경계 |
+|---|---|---|---|
+| `.` | `udpipe-resf` | `udpipe_resf` (라이브러리 전용) | 최상위 공개 라이브러리 파사드입니다. 기본 feature(`default = []`)는 `udpipe-resf-train`, `candle-core`, `udpipe-resf-server`, `udpipe-resf-cli`에 일절 의존하지 않으며 `udpipe-resf-infra` 기반 타입(`Udpipe2Manifest`, `JsonValue` 포함), `udpipe-resf-core`(`METRIC_NAMES` 포함), `udpipe-resf-tokenizer`, `udpipe-resf-neural` 공개 표면을 루트 및 `pub mod infra`, `core`, `tokenizer`, `neural`로 재노출합니다. 선택적 `train`, `train-cuda`, `train-metal` feature 활성 시 `#[cfg(feature = "train")] pub mod train`으로 `udpipe-resf-train` 표면을 노출하며, 크레이트 루트 doctest와 실행 예제(`examples/basic_pipeline.rs`, `examples/train_and_bundle.rs`), 루트 `README.md`를 제공합니다(`DQ-56`, `DQ-60`, `DQ-73`, `DQ-82`, `DQ-84`, `DQ-85`). |
+| `crates/udpipe-infra` | `udpipe-resf-infra` | `udpipe_resf_infra` | 1계층 기반 인프라 크레이트입니다. 상위 도메인(문장, 토크나이저, 신경망, 학습)에 전혀 의존하지 않으며 8개 모듈로 완결됩니다. |
+| `crates/udpipe-core` | `udpipe-resf-core` | `udpipe_resf_core` | 2계층 핵심 도메인·입출력·파이프라인·데이터셋·평가 크레이트입니다. `udpipe-resf-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트를 도입하지 않고 7개 모듈로 완결됩니다(`DQ-20`~`DQ-29`, `DQ-41`·`DQ-45` 릴리스 빌드 수정). |
+| `crates/udpipe-tokenizer` | `udpipe-resf-tokenizer` | `udpipe_resf_tokenizer` | 3계층 토큰화·문장 분리·다중어 분리·`.udpipe` 토크나이저 백엔드·디토크나이저 크레이트입니다. `udpipe-resf-core`와 `udpipe-resf-infra`만 참조하며 외부 크레이트 직접 의존 0건을 유지한 채 9개 공개 모듈과 내부 공유 `url_detector`로 완결됩니다(`DQ-30`~`DQ-39`). |
+| `crates/udpipe-neural` | `udpipe-resf-neural` | `udpipe_resf_neural` | 4계층 순수 안전 Rust `f32` 신경망 추론 코어·MST 디코더·컨텍스트 임베딩 공급자·사후 형태소 중의성 해소·UDPipe 2 추론 엔진·네이티브 번들 v1·통합 `Model`/`Udpipe2Model` 크레이트입니다. 워크스페이스 내부 크레이트(`udpipe-resf-tokenizer`, `udpipe-resf-core`, `udpipe-resf-infra`)와 내부 격리된 `serde`·`serde_json`만 참조하며 신규 외부 크레이트 0건으로 9개 공개 모듈(`tensor`, `ops`, `rnn`, `mst`, `wembedding`, `morpho`, `network`, `bundle`, `model`)을 완결했습니다(`DQ-40`~`DQ-55`, `DQ-86` 모의 서버 테스트 결정론 안정화, `O-3` 소비 닫힘). |
+| `crates/udpipe-train` | `udpipe-resf-train` | `udpipe_resf_train` | 5계층 학습 크레이트입니다. 루트 `[workspace.dependencies]`에 신규 승인된 `candle-core = { version = "0.11", default-features = false }` 단일 외부 크레이트를 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리하고(`F-2`, `DQ-56`), `cuda`·`metal` 패스스루 feature를 제공합니다. 공통 학습 인프라·GRU/MWT 학습·`.udpipe` 패키징 8개 공개 모듈(`device`, `rng`, `optim`, `schedule`, `metrics`, `tokenizer_gru`, `multiword`, `udpipe_pack`), 내부 `udpipe2_graph`와 공개 `consistent_feats`·`udpipe2_trainer`, 정식 번들 패키저 `bundle_pack`, 그리고 순수 안전 Rust 오프라인 1회 변환 모듈 `convert`를 제공합니다(`DQ-56`~`DQ-72`, `DQ-88` 공식 LINDAT 모델 실전 변환 검증, `O-2` 소비 닫힘). |
+| `crates/udpipe-server` | `udpipe-resf-server` | `udpipe_resf_server` / bin `udpipe-resf-server` | 6계층 서비스 크레이트(`udpipe-resf-server -> udpipe-resf` 기본 추론 전용 단방향 의존)입니다. 신규 외부 크레이트 0건으로 `std::net`·`std::thread`·내부 격리된 `serde`·`serde_json`만 사용하여 결정론적 멀티스레드 모델 레지스트리(`registry`), 순수 안전 Rust HTTP/1.1 전송 계층(`http`), OS 비종속 유계 스레드풀 REST 서버(`server`), 순수 안전 Rust REST 클라이언트(`client`), 단독 바이너리(`udpipe-resf-server`), 그리고 루프백 실행 예제(`cargo run -p udpipe-resf-server --example rest_server_client`)를 제공합니다(`DQ-73`~`DQ-78`, `DQ-82`, `DQ-85`, `rej:async-http-stack`, `term:model-registry`). |
+| `crates/udpipe-cli` | `udpipe-resf-cli` | `udpipe_resf_cli` / bin `udpipe-resf` (`doc = false`) | 6계층 통합 CLI 크레이트(`udpipe-resf-cli [optional train] -> { udpipe-resf, udpipe-resf-server }` 단방향 의존)입니다. 외부 CLI 파서 크레이트 도입 없이(`rej:external-cli-parsers`) 테스트 가능한 라이브러리(`udpipe_resf_cli`)와 `doc = false` 단일 통합 바이너리(`udpipe-resf`)를 구성하며, 기본 feature(`default = []`)에서 `udpipe-resf-train`·`candle-core` 무의존을 유지한 채 `run`, `detokenize`, `evaluate`, `serve`, `client` 5종 기본 명령과 선택적 `train` feature 하위 명령 `train`(tokenizer·udpipe2·full)·`convert`(디렉토리·`.npz`)를 제공합니다(`DQ-79`~`DQ-85`, `DQ-88`). |
+| `xtask` | `xtask` | bin `xtask` (`publish = false`) | 비배포 거버넌스 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`), 기본 `udpipe-resf`(`udpipe-resf-train`, `candle-core`, `udpipe-resf-server`, `udpipe-resf-cli` 각 0건) 및 기본 `udpipe-resf-cli`(`udpipe-resf-train`, `candle-core` 각 0건) 이중 의존성 트리 격리 검증, 그리고 기본/`udpipe-resf/train,udpipe-resf-cli/train` 이원 feature 10단계 통합 CI(`cargo xtask ci`)를 집행합니다(`DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`, `DQ-79`, `DQ-83`, `DQ-85`, `DQ-87`). |
 
 ---
 
@@ -83,7 +85,7 @@ flowchart TD
 
 ---
 
-## 4. `udpipe-infra` 모듈 아키텍처 (완료 기준)
+## 4. `udpipe-resf-infra` 모듈 아키텍처 (완료 기준)
 
 `crates/udpipe-infra`는 아래 8개 모듈로 구성되며, 외부 의존성은 루트 `[workspace.dependencies]`에 승인된 5종(`thiserror`, `serde`, `serde_json`, `unicode-normalization`, `unicode-general-category`)으로 제한됩니다. 5종 크레이트의 어떤 타입이나 에러도 공개 시그니처에 노출되지 않습니다.
 
@@ -104,7 +106,7 @@ flowchart TD
 
 ---
 
-## 5. `udpipe-core` 모듈 아키텍처 (`core-1` · `core-2` 구현 완료)
+## 5. `udpipe-resf-core` 모듈 아키텍처 (`core-1` · `core-2` 구현 완료)
 
 `crates/udpipe-core`는 1계층 `udpipe-infra` 위에 구축되는 2계층 도메인 크레이트입니다. 신규 외부 크레이트를 추가하지 않고 `udpipe-infra`와 내부 격리된 `serde`·`serde_json`만 참조하며, 1차(`core-1`)와 2차(`core-2`) 페이즈를 거쳐 아래 7개 모듈로 완결되었습니다.
 
@@ -120,7 +122,7 @@ flowchart TD
 
 ---
 
-## 6. `udpipe-tokenizer` 모듈 아키텍처 (`tokenizer-1` · `tokenizer-2` 구현 완료)
+## 6. `udpipe-resf-tokenizer` 모듈 아키텍처 (`tokenizer-1` · `tokenizer-2` 구현 완료)
 
 `crates/udpipe-tokenizer`는 `udpipe-core`와 `udpipe-infra` 위에 구축되는 3계층 크레이트이며 외부 크레이트를 직접 의존하지 않습니다(`DQ-30`~`DQ-39`). 1차 페이즈(`tokenizer-1`)에서 공통 2계층 래퍼, 공유 URL·이메일 검출기, 규칙 토크나이저 2종, 통합 입력 포맷 팩토리, 통계 디토크나이저를 완결했고, 2차 페이즈(`tokenizer-2`)에서 순수 안전 Rust `f32` 양방향 GRU 신경망 토크나이저, 다중어 분리기, `.udpipe` 섹션 1 직접 적재 백엔드를 추가해 호스트 `g++` 기반 원본 C++ 1:1 출력 패리티 검증까지 마쳤습니다.
 
@@ -139,7 +141,7 @@ flowchart TD
 
 ---
 
-## 7. `udpipe-neural` 모듈 아키텍처 (`neural-1` · `neural-2` · `neural-3` 공식 종결)
+## 7. `udpipe-resf-neural` 모듈 아키텍처 (`neural-1` · `neural-2` · `neural-3` 공식 종결)
 
 `crates/udpipe-neural`은 `udpipe-tokenizer`, `udpipe-core`, `udpipe-infra` 위에 구축되는 4계층 크레이트이며 신규 외부 크레이트를 추가하지 않고 9개 공개 모듈로 완결해 `neural` 아크를 공식 종결했습니다(`DQ-40`~`DQ-55`). 추론 코어는 외부 머신러닝 프레임워크 없이 순수 안전 Rust(`#![deny(unsafe_code)]`) `f32` 단일 정본으로 완결하며, 자동미분과 역전파가 필요한 후속 `training` 아크(`crates/udpipe-train`)에서만 최상위 `udpipe` 크레이트의 선택적 `train` feature 뒤로 `candle`을 불변식 `F-2` 내부 격리해 도입합니다(`DQ-40`).
 
@@ -157,7 +159,7 @@ flowchart TD
 
 ---
 
-## 8. `udpipe-train` 모듈 아키텍처 (`training-1` · `training-2` · `training-3` 공식 종결)
+## 8. `udpipe-resf-train` 모듈 아키텍처 (`training-1` · `training-2` · `training-3` 공식 종결)
 
 `crates/udpipe-train`은 5계층 학습 크레이트(`udpipe [features = ["train"]] -> udpipe-train -> udpipe-neural -> udpipe-tokenizer -> udpipe-core -> udpipe-infra`)이며 `DQ-56`~`DQ-72` 구현으로 `training` 아크를 공식 종결했습니다. 루트 `[workspace.dependencies]`의 기존 5종 외부 크레이트 외에 자동미분용 단일 외부 크레이트 **`candle-core = { version = "0.11", default-features = false }`**(실측 해결 버전 `0.11.1`, `candle-nn` 미도입)만 신규 승인하여 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리합니다(`F-2`, `DQ-56`, `DQ-61`). 로컬 `../udpipe-original/burn/` 및 `cubecl/`은 Cargo 의존성으로 편입하지 않고 설계·알고리즘 참고 저장소로만 활용했습니다(`DQ-57`).
 
@@ -179,9 +181,9 @@ flowchart TD
 
 ---
 
-## 9. `udpipe-server` 모듈 아키텍처 (`service-1` 공식 종결)
+## 9. `udpipe-resf-server` 모듈 아키텍처 (`service-1` 공식 종결)
 
-`crates/udpipe-server`는 최상위 기본 추론 `udpipe` 크레이트(`default = []`)만 단방향으로 참조하는 6계층 서비스 크레이트입니다(`DQ-73`). 루트 `[workspace.dependencies]`에 신규 외부 크레이트를 0건으로 유지하고 기존 승인 `serde`·`serde_json`만 불변식 `F-2` 내부 격리 원칙으로 사용하여, 크로스 플랫폼 멀티스레드 HTTP/1.1 REST 서버·클라이언트 라이브러리와 얇은 단독 `udpipe-server` 바이너리를 제공합니다(`DQ-73`~`DQ-78`, `rej:async-http-stack`, `term:model-registry`).
+`crates/udpipe-server`는 최상위 기본 추론 `udpipe-resf` 크레이트(`default = []`)만 단방향으로 참조하는 6계층 서비스 크레이트입니다(`DQ-73`, `DQ-85`). 루트 `[workspace.dependencies]`에 신규 외부 크레이트를 0건으로 유지하고 기존 승인 `serde`·`serde_json`만 불변식 `F-2` 내부 격리 원칙으로 사용하여, 크로스 플랫폼 멀티스레드 HTTP/1.1 REST 서버·클라이언트 라이브러리(`udpipe_resf_server`)와 얇은 단독 `udpipe-resf-server` 바이너리를 제공합니다(`DQ-73`~`DQ-78`, `DQ-85`, `rej:async-http-stack`, `term:model-registry`).
 
 | 모듈 | 상태 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
 |---|---|---|---|
@@ -189,13 +191,13 @@ flowchart TD
 | `http` | `service-1` 완료 | `HttpMethod`, `HttpStatus`, `HttpLimits`, `HttpHeaders`, `HttpRequest`, `HttpResponse`, `parse_http_request_bytes`, `DEFAULT_MAX_HEADER_BYTES`, `DEFAULT_MAX_BODY_BYTES` | `GET`, `POST`, `OPTIONS`, `HEAD` 요청 라인·헤더 파서와 `Content-Length`·`Transfer-Encoding: chunked` 본문 리더, 쿼리 스트링·`application/x-www-form-urlencoded`·`multipart/form-data`(따옴표 `boundary` 포함) 파라미터 디코더 및 HTTP/1.1 응답 라이터를 순수 안전 Rust로 구현합니다. 헤더·본문 상한 초과(`413`), 비-`identity` `Content-Encoding`·본문 있는 미지원 POST `Content-Type`·`7bit`/`8bit`/`binary` 외 multipart `Content-Transfer-Encoding`(`415`), 문법·UTF-8·손상 form/multipart(`400`)를 명시 거부하며 `POST` 시 동일 키는 본문이 쿼리보다 우선합니다(`DQ-75`, `DQ-78`). |
 | `server` | `service-1` 완료 | `ServerLimits`, `ServerConfig`, `UdpipeServer`, `ServerHandle`, `DEFAULT_ACKNOWLEDGEMENTS_URL`, `DEFAULT_WORKER_THREADS`, `DEFAULT_MAX_QUEUED_CONNECTIONS`, `DEFAULT_MAX_SENTENCE_WORDS`, `DEFAULT_TIMEOUT_MS` | Linux 전용 `SO_REUSEPORT` 의존성을 배제한 OS 비종속 `std::net::TcpListener`(포트 `0` 동적 바인딩 지원)와 고정 워커 스레드풀(`worker_threads == 0` 거부), 유계 대기열(포화 시 수락 스레드 비블로킹 즉시 `503` 응답), 읽기·쓰기 타임아웃, 결정론적 워커 `join` 종료(`ServerHandle::shutdown`)를 제공합니다. `GET /models`(실제 능력만 포함, `acknowledgements` 미포함, 해석된 정규 `default_model`)와 `GET\|POST /process`(입력 NFC 정규화, `max_sentence_words` 상한 검증, `X-Billing-Input-NFC-Len` 헤더, `tokenizer` 우선·`input=generic_tokenizer` 지원·`model.annotate_batch` 1회 호출[`DQ-5`], `output=conllu` 시 `# generator` 헤더 미삽입으로 `Pipeline::process` 바이트 패리티 유지, 기본 URL 포함 `acknowledgements`), `/weblicht/*` `404`, `Allow` 포함 `405`, `OPTIONS` `204` CORS preflight, `HEAD` `Content-Length` 유지·본문 생략을 구현합니다(`DQ-74`, `DQ-75`, `DQ-78`). |
 | `client` | `service-1` 완료 | `RequestEncoding` (`MultipartFormData` [기본], `FormUrlEncoded`, `QueryGet`), `ClientConfig`, `ProcessRequest`, `ProcessResponse`, `ModelDescription`, `ModelsResponse`, `UdpipeClient`, `DEFAULT_CLIENT_TIMEOUT_MS`, `DEFAULT_MAX_RESPONSE_BYTES` | `std::net::TcpStream` 기반 `http://` 전용 클라이언트(미지원 스킴 `UdpipeError::InvalidOption` 거부)입니다. 타임아웃, `max_response_bytes`(기본 `256 MiB`), `Content-Length`·`chunked`·EOF 응답 수용, 비-`identity` `Content-Encoding` 거부(`UdpipeError::Format`), 결정론적 충돌 회피 multipart boundary, 그리고 `InputFormat::split_immediate_blocks` 경계로 탐욕 병합하되 단일 초과 블록을 절단하지 않고 1청크로 전송하는 `process_batched`(`max_chunk_bytes == 0` 거부)를 제공합니다(`DQ-76`, `DQ-78`). |
-| `main` (단독 바이너리) | `service-1` 완료 | `udpipe-server` 실행 파일 및 순수 Rust 명시적 플래그 인자 파서 | 신규 외부 크레이트 0건의 명시적 플래그 단일 정본(`--bind`, `--threads`, `--default-model`, `--model <ids>=<path>[|<ack>]` 반복, `--max-body-bytes`, `--max-header-bytes`, `--max-queued`, `--max-sentence-words`, `--timeout-ms`, `--wembedding-server`, `-h`/`--help`, `-V`/`--version`)을 파싱하며 원본 위치 인자 튜플은 명확한 사용법 오류로 거부합니다(`DQ-76`, `DQ-78`). |
+| `main` (단독 바이너리) | `service-1` 완료 · `release-1` 개명 | `udpipe-resf-server` 실행 파일 및 순수 Rust 명시적 플래그 인자 파서 | 신규 외부 크레이트 0건의 명시적 플래그 단일 정본(`--bind`, `--threads`, `--default-model`, `--model <ids>=<path>[|<ack>]` 반복, `--max-body-bytes`, `--max-header-bytes`, `--max-queued`, `--max-sentence-words`, `--timeout-ms`, `--wembedding-server`, `-h`/`--help`, `-V`/`--version`)을 파싱하며 원본 위치 인자 튜플은 명확한 사용법 오류로 거부합니다(`DQ-76`, `DQ-78`, `DQ-85`). |
 
 ---
 
-## 10. `udpipe-cli` 모듈 아키텍처, 최종 파사드·예제 및 `README.md` (`service-2` · `service` 아크 · 전체 프로젝트 공식 종결)
+## 10. `udpipe-resf-cli` 모듈 아키텍처, 최종 파사드·예제 및 `README.md` (`service-2` 완료 · `release-1` 개명)
 
-`crates/udpipe-cli`는 `udpipe`와 `udpipe-server`만 단방향으로 참조하고 신규 외부 크레이트를 0건으로 유지하는 6계층 통합 CLI 크레이트입니다(`DQ-79`~`DQ-84`, `rej:external-cli-parsers`). `cargo doc` 출력 디렉토리 충돌을 막기 위해 라이브러리 타깃 `[lib] name = "udpipe_cli"`와 `[[bin]] name = "udpipe" (doc = false)`를 분리하고, 기본 feature(`default = []`)에서는 순수 추론 전용을 유지하면서 `train`/`train-cuda`/`train-metal` 패스스루로 학습·오프라인 변환 명령을 노출합니다.
+`crates/udpipe-cli`는 `udpipe-resf`와 `udpipe-resf-server`만 단방향으로 참조하고 신규 외부 크레이트를 0건으로 유지하는 6계층 통합 CLI 크레이트입니다(`DQ-79`~`DQ-85`, `rej:external-cli-parsers`). `cargo doc` 출력 디렉토리 충돌을 막기 위해 라이브러리 타깃 `[lib] name = "udpipe_resf_cli"`와 `[[bin]] name = "udpipe-resf" (doc = false)`를 분리하고, 기본 feature(`default = []`)에서는 순수 추론 전용을 유지하면서 `train`/`train-cuda`/`train-metal` 패스스루로 학습·오프라인 변환 명령을 노출합니다. 실행 예제는 `cargo run --example basic_pipeline`, `cargo run --example train_and_bundle --features train`, `cargo run -p udpipe-resf-server --example rest_server_client`로 실행합니다.
 
 | 모듈 / 산출물 | 상태 | 핵심 공개 항목 | 책임 및 안전·결정론 보장 |
 |---|---|---|---|
@@ -256,18 +258,21 @@ flowchart TD
 
 ## 12. 거버넌스, 검증 파이프라인 및 이연 현황
 
-### 결정 원장과 이원 feature 8단계 `cargo xtask ci`
+### 결정 원장과 이원 feature 10단계 `cargo xtask ci` (`DQ-85`, `DQ-87`)
 
-- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`, 2건), 설계 결정(`decisions.json`, 84건), 조건부 이연(`deferred.json`, 5건), 기각 설계안(`rejected.json`, 7건), 도메인 용어(`glossary.json`, 10건)의 5종 JSON 레지스터(총 108건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
-- **이원 feature 8단계 자동 검증 (`cargo xtask ci`, `DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`, `DQ-79`, `DQ-83`)**:
+- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`, 2건), 설계 결정(`decisions.json`, 88건: `DQ-1`~`DQ-88`), 조건부 이연(`deferred.json`, 5건), 기각 설계안(`rejected.json`, 7건), 도메인 용어(`glossary.json`, 10건)의 5종 JSON 레지스터(총 112건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
+- **이원 feature 10단계 자동 검증 (`cargo xtask ci`, `DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`, `DQ-79`, `DQ-83`, `DQ-85`, `DQ-87`)**:
   1. `cargo fmt --all -- --check`: 전역 코드 서식 일관성을 검사합니다.
   2. `cargo clippy --workspace --all-targets -- -D warnings`: 기본 추론 빌드 프로필에서 모든 타깃(예제 포함) 경고를 오류로 차단합니다.
-  3. `cargo clippy --workspace --all-targets --features udpipe/train,udpipe-cli/train -- -D warnings`: 학습 활성 빌드 프로필에서 모든 타깃(학습 예제 및 CLI 학습 명령 포함) 경고를 오류로 차단합니다.
-  4. `cargo test --workspace`: 기본 추론 빌드 프로필에서 전 멤버 크레이트의 단위·통합·doctest를 실행합니다.
-  5. `cargo test --workspace --features udpipe/train,udpipe-cli/train`: 학습 활성 빌드 프로필(`tests/train_facade.rs`, `udpipe::train` doctest, `udpipe-cli` 학습·변환 통합 테스트 포함)에서 전 멤버 크레이트의 테스트를 실행합니다.
-  6. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`: 기본 추론 빌드 프로필의 공개 문서 누락과 깨진 링크를 차단합니다(`[[bin]] name = "udpipe"`의 `doc = false`로 `target/doc/udpipe/` 충돌 방지).
-  7. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --features udpipe/train,udpipe-cli/train`: 학습 활성 빌드 프로필(`udpipe::train`, `udpipe_cli::{cmd_train,cmd_convert}` 포함)의 공개 문서 누락과 깨진 링크를 차단합니다.
-  8. `cargo xtask check-ledger` 및 이중 `cargo tree` 격리 검증: 원장 5종의 스키마·식별자·번호 연속성, `deferred` 상태와 `close_reason` 상호 정합성, 모든 `.rs` 파일의 `// DD:<ID>` 표지 실존 여부, 프로덕션 소스 내 `unsafe`·금지 패턴 0건, `#[error("...")]` 내 `DD:` 표지 혼입 0건을 검증하고, ① `cargo tree -p udpipe --edges normal`에서 `udpipe-train`, `candle-core`, `udpipe-server`, `udpipe-cli` 각 0건, ② `cargo tree -p udpipe-cli --edges normal`에서 `udpipe-train`, `candle-core` 각 0건임을 기계적으로 검증합니다.
+  3. `cargo clippy --workspace --all-targets --features udpipe-resf/train,udpipe-resf-cli/train -- -D warnings`: 학습 활성 빌드 프로필에서 모든 타깃(학습 예제 및 CLI 학습 명령 포함) 경고를 오류로 차단합니다.
+  4. `cargo test --workspace`: 기본 추론 빌드 프로필에서 전 멤버 크레이트의 단위·통합 테스트를 실행합니다.
+  5. `cargo test --workspace --features udpipe-resf/train,udpipe-resf-cli/train`: 학습 활성 빌드 프로필(`tests/train_facade.rs`, `udpipe-resf-cli` 학습·변환 통합 테스트 포함)에서 전 멤버 크레이트의 테스트를 실행합니다.
+  6. `cargo test --doc --workspace`: 기본 추론 빌드 프로필의 모든 doctest를 명시적으로 실행 검증합니다.
+  7. `cargo test --doc --workspace --features udpipe-resf/train,udpipe-resf-cli/train`: 학습 활성 빌드 프로필(`udpipe_resf::train` doctest 포함)의 모든 doctest를 명시적으로 실행 검증합니다.
+  8. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`: `[workspace.lints.rustdoc] broken_intra_doc_links = "deny"`와 함께 기본 추론 빌드 프로필의 공개 문서 누락과 깨진 링크를 차단합니다(`[[bin]] name = "udpipe-resf"`의 `doc = false`로 `target/doc/udpipe_resf/` 충돌 방지).
+  9. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --features udpipe-resf/train,udpipe-resf-cli/train`: 학습 활성 빌드 프로필(`udpipe_resf::train`, `udpipe_resf_cli::{cmd_train,cmd_convert}` 포함)의 공개 문서 누락과 깨진 링크를 차단합니다.
+  10. `cargo xtask check-ledger` 및 이중 `cargo tree` 격리 검증: 원장 5종의 스키마·식별자·번호 연속성, `deferred` 상태와 `close_reason` 상호 정합성, 모든 `.rs` 파일의 `// DD:<ID>` 표지 실존 여부, 프로덕션 소스 내 `unsafe`·금지 패턴 0건, `#[error("...")]` 내 `DD:` 표지 혼입 0건을 검증하고, ① `cargo tree -p udpipe-resf --edges normal`에서 `udpipe-resf-train`, `candle-core`, `udpipe-resf-server`, `udpipe-resf-cli` 각 0건, ② `cargo tree -p udpipe-resf-cli --edges normal`에서 `udpipe-resf-train`, `candle-core` 각 0건임을 기계적으로 검증합니다.
+- **실전 배포 모델 호환성 검증 (`DQ-86`, `DQ-88`)**: `crates/udpipe-neural/src/wembedding.rs`의 루프백 모의 HTTP 서버 테스트는 완전한 HTTP 헤더·`Content-Length` 프레임 수신과 정상 write-half `shutdown`으로 안정화(디버그·릴리스 각 20회 연속 통과)되었으며, LINDAT/CLARIAH-CZ 공식 UDPipe 2 배포 모델(Hičkok 체코어 모델 `czech-hickok-261120.model`, 53개 TF 변수·프로토콜 3 `mappings.pickle`·동봉 `cs_fictree.tokenizer`)에 대한 릴리스 통합 CLI `udpipe-resf` 3단계 스모크 테스트(공식 `.tokenizer` 직접 적재 → 오프라인 `convert` → 변환 번들 추론 및 `evaluate` 13종 100.00%)를 완료했습니다.
 
 ### 조건부 이연 항목 현황
 
