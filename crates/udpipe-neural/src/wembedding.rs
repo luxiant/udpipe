@@ -1645,6 +1645,7 @@ mod tests {
     }
 
     // DD:DQ-86 — Stabilize loopback mock HTTP server request framing, write-half shutdown, and test timeouts deterministically.
+    // DD:DQ-89 — Keep production HttpWEmbeddingProvider unchanged while unifying all 5 mock requests behind 15s full-frame reading and write-half shutdown.
     fn read_mock_http_request(stream: &mut TcpStream) -> String {
         let timeout = Duration::from_secs(15);
         stream.set_read_timeout(Some(timeout)).unwrap();

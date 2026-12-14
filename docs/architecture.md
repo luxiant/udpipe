@@ -60,7 +60,7 @@ flowchart TD
 | `crates/udpipe-train` | `udpipe-resf-train` | `udpipe_resf_train` | 5계층 학습 크레이트입니다. 루트 `[workspace.dependencies]`에 신규 승인된 `candle-core = { version = "0.11", default-features = false }` 단일 외부 크레이트를 내부 래퍼와 `UdpipeError` 뒤로 완전히 격리하고(`F-2`, `DQ-56`), `cuda`·`metal` 패스스루 feature를 제공합니다. 공통 학습 인프라·GRU/MWT 학습·`.udpipe` 패키징 8개 공개 모듈(`device`, `rng`, `optim`, `schedule`, `metrics`, `tokenizer_gru`, `multiword`, `udpipe_pack`), 내부 `udpipe2_graph`와 공개 `consistent_feats`·`udpipe2_trainer`, 정식 번들 패키저 `bundle_pack`, 그리고 순수 안전 Rust 오프라인 1회 변환 모듈 `convert`를 제공합니다(`DQ-56`~`DQ-72`, `DQ-88` 공식 LINDAT 모델 실전 변환 검증, `O-2` 소비 닫힘). |
 | `crates/udpipe-server` | `udpipe-resf-server` | `udpipe_resf_server` / bin `udpipe-resf-server` | 6계층 서비스 크레이트(`udpipe-resf-server -> udpipe-resf` 기본 추론 전용 단방향 의존)입니다. 신규 외부 크레이트 0건으로 `std::net`·`std::thread`·내부 격리된 `serde`·`serde_json`만 사용하여 결정론적 멀티스레드 모델 레지스트리(`registry`), 순수 안전 Rust HTTP/1.1 전송 계층(`http`), OS 비종속 유계 스레드풀 REST 서버(`server`), 순수 안전 Rust REST 클라이언트(`client`), 단독 바이너리(`udpipe-resf-server`), 그리고 루프백 실행 예제(`cargo run -p udpipe-resf-server --example rest_server_client`)를 제공합니다(`DQ-73`~`DQ-78`, `DQ-82`, `DQ-85`, `rej:async-http-stack`, `term:model-registry`). |
 | `crates/udpipe-cli` | `udpipe-resf-cli` | `udpipe_resf_cli` / bin `udpipe-resf` (`doc = false`) | 6계층 통합 CLI 크레이트(`udpipe-resf-cli [optional train] -> { udpipe-resf, udpipe-resf-server }` 단방향 의존)입니다. 외부 CLI 파서 크레이트 도입 없이(`rej:external-cli-parsers`) 테스트 가능한 라이브러리(`udpipe_resf_cli`)와 `doc = false` 단일 통합 바이너리(`udpipe-resf`)를 구성하며, 기본 feature(`default = []`)에서 `udpipe-resf-train`·`candle-core` 무의존을 유지한 채 `run`, `detokenize`, `evaluate`, `serve`, `client` 5종 기본 명령과 선택적 `train` feature 하위 명령 `train`(tokenizer·udpipe2·full)·`convert`(디렉토리·`.npz`)를 제공합니다(`DQ-79`~`DQ-85`, `DQ-88`). |
-| `xtask` | `xtask` | bin `xtask` (`publish = false`) | 비배포 거버넌스 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`), 기본 `udpipe-resf`(`udpipe-resf-train`, `candle-core`, `udpipe-resf-server`, `udpipe-resf-cli` 각 0건) 및 기본 `udpipe-resf-cli`(`udpipe-resf-train`, `candle-core` 각 0건) 이중 의존성 트리 격리 검증, 그리고 기본/`udpipe-resf/train,udpipe-resf-cli/train` 이원 feature 10단계 통합 CI(`cargo xtask ci`)를 집행합니다(`DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`, `DQ-79`, `DQ-83`, `DQ-85`, `DQ-87`). |
+| `xtask` | `xtask` | bin `xtask` (`publish = false`) | 비배포 거버넌스 검증 도구 크레이트입니다. 순수 Rust 결정 원장 검증기(`check-ledger`), 기본 `udpipe-resf`(`udpipe-resf-train`, `candle-core`, `udpipe-resf-server`, `udpipe-resf-cli` 각 0건) 및 기본 `udpipe-resf-cli`(`udpipe-resf-train`, `candle-core` 각 0건) 이중 의존성 트리 격리 검증, 그리고 기본/`udpipe-resf/train,udpipe-resf-cli/train` 이원 feature 10단계 통합 CI(`cargo xtask ci`)를 집행합니다(`DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`, `DQ-79`, `DQ-83`, `DQ-85`, `DQ-87`, `DQ-89`). |
 
 ---
 
@@ -258,10 +258,10 @@ flowchart TD
 
 ## 12. 거버넌스, 검증 파이프라인 및 이연 현황
 
-### 결정 원장과 이원 feature 10단계 `cargo xtask ci` (`DQ-85`, `DQ-87`)
+### 결정 원장과 이원 feature 10단계 `cargo xtask ci` (`DQ-85`, `DQ-87`, `DQ-89`)
 
-- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`, 2건), 설계 결정(`decisions.json`, 88건: `DQ-1`~`DQ-88`), 조건부 이연(`deferred.json`, 5건), 기각 설계안(`rejected.json`, 7건), 도메인 용어(`glossary.json`, 10건)의 5종 JSON 레지스터(총 112건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
-- **이원 feature 10단계 자동 검증 (`cargo xtask ci`, `DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`, `DQ-79`, `DQ-83`, `DQ-85`, `DQ-87`)**:
+- **결정 원장 (`docs/decisions/`)**: 불변식(`invariants.json`, 2건), 설계 결정(`decisions.json`, 89건: `DQ-1`~`DQ-89`), 조건부 이연(`deferred.json`, 5건), 기각 설계안(`rejected.json`, 7건), 도메인 용어(`glossary.json`, 10건)의 5종 JSON 레지스터(총 113건)와 규격 문서 `docs/decisions/SPEC.md`가 설계 정본을 형성합니다.
+- **이원 feature 10단계 자동 검증 (`cargo xtask ci`, `DQ-2`, `DQ-60`, `DQ-61`, `DQ-77`, `DQ-79`, `DQ-83`, `DQ-85`, `DQ-87`, `DQ-89`)**:
   1. `cargo fmt --all -- --check`: 전역 코드 서식 일관성을 검사합니다.
   2. `cargo clippy --workspace --all-targets -- -D warnings`: 기본 추론 빌드 프로필에서 모든 타깃(예제 포함) 경고를 오류로 차단합니다.
   3. `cargo clippy --workspace --all-targets --features udpipe-resf/train,udpipe-resf-cli/train -- -D warnings`: 학습 활성 빌드 프로필에서 모든 타깃(학습 예제 및 CLI 학습 명령 포함) 경고를 오류로 차단합니다.
